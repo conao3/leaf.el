@@ -1,4 +1,12 @@
-[![img](https://raw.githubusercontent.com/conao3/files/master/blob/headers/png/leaf.el.png)](https://github.com/conao3/leaf.el) [![img](https://img.shields.io/github/license/conao3/leaf.el.svg?style=flat-square)](https://github.com/conao3/leaf.el/blob/master/LICENSE) [![img](https://img.shields.io/github/tag/conao3/leaf.el.svg?style=flat-square)](https://github.com/conao3/leaf.el/releases) [![img](https://img.shields.io/travis/conao3/leaf.el/master.svg?style=flat-square)](https://travis-ci.org/conao3/leaf.el) [![img](https://img.shields.io/codacy/grade/3ad51a9fc08e48f98b6eb75f8571f0b0.svg?logo=codacy&style=flat-square)](https://app.codacy.com/project/conao3/leaf.el/dashboard) [![img](https://img.shields.io/badge/patreon-become%20a%20patron-orange.svg?logo=patreon&style=flat-square)](https://www.patreon.com/conao3) [![img](https://img.shields.io/badge/twitter-@conao__3-blue.svg?logo=twitter&style=flat-square)](https://twitter.com/conao_3) [![img](https://img.shields.io/badge/chat-on_slack-blue.svg?logo=slack&style=flat-square)](https://join.slack.com/t/conao3-support/shared_invite/enQtNjUzMDMxODcyMjE1LTA4ZGRmOWYwZWE3NmE5NTkyZjk3M2JhYzU2ZmRkMzdiMDdlYTQ0ODMyM2ExOGY0OTkzMzZiMTNmZjJjY2I5NTM) [![img](https://melpa.org/packages/leaf-badge.svg)](https://melpa.org/#/leaf) [![img](https://stable.melpa.org/packages/leaf-badge.svg)](https://stable.melpa.org/#/leaf)
+<p align="center"><img src="docs/assets/banner.png" alt="leaf.el: Flexible, declarative, and modern init.el package configuration" width="880"></p>
+
+<p align="center"><strong>Flexible, declarative, and modern init.el package configuration</strong></p>
+
+<p align="center"><a href="https://github.com/conao3/leaf.el/actions/workflows/test.yml"><img src="https://github.com/conao3/leaf.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/leaf.el"><img src="https://img.shields.io/static/v1?label=elispore&message=leaf.el&color=c96442" alt="Elispore"></a> <a href="https://github.com/conao3/leaf.el/releases"><img src="https://img.shields.io/github/v/tag/conao3/leaf.el" alt="Latest tag"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/leaf.el" alt="License: GPL-3.0"></a> <a href="leaf.el"><img src="https://img.shields.io/badge/Emacs-24.1%2B-7F5AB6" alt="Emacs 24.1+"></a> <a href="https://github.com/conao3/leaf.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/leaf.el?style=flat" alt="GitHub stars"></a></p>
+
+<p align="center"><a href="#install">Install</a> | <a href="#usage">Usage</a> | <a href="#customize">Customize</a> | <a href="#contribution">Contribution</a> | <a href="#license">License</a></p>
+
+<h1>leaf.el</h1>
 
 - [Description](#description)
 - [Install](#install)
@@ -2474,6 +2482,8 @@ I love OSS and I am dreaming of working on it as **full-time** job.
 All feedback and suggestions are welcome!
 
 You can use github issues, but you can also use [Slack](https://join.slack.com/t/conao3-support/shared_invite/enQtNjUzMDMxODcyMjE1LTA4ZGRmOWYwZWE3NmE5NTkyZjk3M2JhYzU2ZmRkMzdiMDdlYTQ0ODMyM2ExOGY0OTkzMzZiMTNmZjJjY2I5NTM) if you want a more casual conversation.
+
+You can also follow the author on [Twitter](https://twitter.com/conao_3).
 
 
 
