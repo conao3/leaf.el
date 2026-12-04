@@ -44,6 +44,12 @@ your changes?  Do you attend a school which might make such a claim?]
 ~leaf.el~ has a lot of testcase and *every commit* pass them.
 And you also solve all warnings of byte-compiler except backquote issue.
 
+Run ~make check~ for the current Emacs and ~make test~ for the local Docker
+matrix. With ~package-lint~ installed for the Emacs used by Make, run
+~make lint~ to check package conventions and documentation. If your package
+is outside the default package directory, pass its load path and dependencies
+using ~LINT_FLAGS~.
+
 #+begin_src bash
   # fork leaf.el on GitHub.
   cd /your/working/dir

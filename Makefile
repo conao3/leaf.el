@@ -16,6 +16,7 @@ DEPENDS      :=
 
 EMACS        ?= emacs
 BATCH        := $(EMACS) -Q --batch -L $(TOP) $(DEPENDS:%=-L ./%/)
+LINT_FLAGS   ?= --eval '(package-initialize)'
 
 TESTFILE     := leaf-tests.el
 ELS          := leaf.el
@@ -24,7 +25,7 @@ CORTELS      := $(TESTFILE) cort-test.el
 
 ##################################################
 
-.PHONY: all git-hook build check-22 check allcheck test clean-soft clean
+.PHONY: all git-hook build lint check-22 check allcheck test clean-soft clean
 
 all: git-hook build
 
@@ -37,6 +38,9 @@ build: $(ELS:%.el=%.elc)
 
 %.elc: %.el $(DEPENDS)
 	$(BATCH) $(DEPENDS:%=-L %/) -f batch-byte-compile $<
+
+lint:
+	$(BATCH) $(LINT_FLAGS) -l tools/lint.el
 
 ##############################
 #
