@@ -468,7 +468,7 @@ Ref: `lisp-imenu-generic-expression'."
            (let ((regexp (eval-when-compile
                            (require 'rx)
                            (rx-to-string
-                            `(and (* any) "(" (* space) "leaf" (+ space)
+                            `(and (* not-newline) "(" (* space) "leaf" (+ space)
                                   (group
                                    (regexp
                                     ,(or (bound-and-true-p lisp-mode-symbol-regexp)
@@ -623,16 +623,18 @@ Unlike `butlast', it works well with dotlist (last cdr is non-nil list)."
 
 ;;; General alist functions
 
-;; for Emacs < 25.1
 (defun leaf-alist-get (key alist &optional default _remove testfn)
   "Find the first element of ALIST whose `car' equals KEY and return its `cdr'.
 If KEY is not found in ALIST, return DEFAULT.
 Equality with KEY is tested by TESTFN, defaulting to `eq'.
-see `alist-get'."
-  (let ((x (if (not testfn)
-               (assq key alist)
-             (assoc key alist testfn))))
-    (if x (cdr x) default)))
+See `alist-get'."
+  (if testfn
+      (catch 'found
+        (dolist (entry alist default)
+          (when (and (consp entry) (funcall testfn key (car entry)))
+            (throw 'found (cdr entry)))))
+    (let ((entry (assq key alist)))
+      (if entry (cdr entry) default))))
 
 ;;; et cetera
 
@@ -859,8 +861,8 @@ KEY-NAME may be a vector, in which case it is passed straight to
 \=`define-key\='.  Or it may be a string to be interpreted as spelled-out
 keystrokes.  See documentation of \=`edmacro-mode\=' for details.
 
-COMMAND must be an interactive function. lambda form, menu-item,
-or the form that returned one of them also be accepted.
+COMMAND can be an interactive function, a lambda form, a menu item,
+or a form that returns one of these.
 
 KEYMAP, if present, should be a keymap and not a quoted symbol.
 For example:
@@ -1002,9 +1004,27 @@ NOTE: BIND can also accept list of these."
 (defmacro leaf-keys-bind-keymap* (bind &optional dryrun-name pkg)
   "Similar to `leaf-keys-bind-keymap' but overrides any mode-specific bindings.
 BIND must not contain :{{map}}.
-If PKG passed, require PKG before binding."
+If PKG is supplied, require it before binding.
+If DRYRUN-NAME is non-nil, return the binding forms and autoloads."
   (let ((binds (if (and (atom (car bind)) (atom (cdr bind))) `(,bind) bind)))
     `(leaf-keys (:leaf-key-override-global-map ,@binds) ,dryrun-name 'bind-keymap ,pkg)))
+
+(defun leaf-key--binding-entries ()
+  "Return the current rows for `leaf-key-list-mode'."
+  (let ((id (length leaf-key-bindlist))
+        (formatfn (lambda (elm)
+                    (if (stringp elm)
+                        elm
+                      (prin1-to-string (or elm '---))))))
+    (mapcar (lambda (binding)
+              (prog1 (list id (vector (funcall formatfn (nth 0 binding))
+                                     (funcall formatfn (nth 1 binding))
+                                     (funcall formatfn (nth 2 binding))
+                                     (funcall formatfn (nth 3 binding))
+                                     (funcall formatfn (nth 4 binding))))
+                ;; New bindings are prepended, so count from the oldest.
+                (setq id (1- id))))
+            leaf-key-bindlist)))
 
 (define-derived-mode leaf-key-list-mode tabulated-list-mode "Leaf-key Bindings"
   "Major mode for listing bindings configured via `leaf-key'."
@@ -1013,22 +1033,7 @@ If PKG passed, require PKG before binding."
                                ("Command" 40 t)
                                ("Before Command" 40 t)
                                ("Path" 0 t)])
-  (setq tabulated-list-entries
-        (let ((id 0)
-              (formatfn (lambda (elm)
-                          (if (stringp elm)
-                              elm
-                            (prin1-to-string (if (null elm) '--- elm)))))
-              res)
-          (dolist (elm leaf-key-bindlist)
-            (setq id (1+ id))
-            (push `(,id [,(funcall formatfn (nth 0 elm))
-                         ,(funcall formatfn (nth 1 elm))
-                         ,(funcall formatfn (nth 2 elm))
-                         ,(funcall formatfn (nth 3 elm))
-                         ,(funcall formatfn (nth 4 elm))])
-                  res))
-          (nreverse res)))
+  (setq tabulated-list-entries #'leaf-key--binding-entries)
   (setq tabulated-list-sort-key '("Map" . nil))
   (tabulated-list-print)
   (tabulated-list-init-header))
@@ -1089,8 +1094,7 @@ FN also accept list of FN."
       (add-to-list 'leaf--paths (cons ',name file)))))
 
 (defmacro leaf-handler-package (name pkg _pin)
-  "Handler for ensuring the installation of PKG with package.el
-via PIN in the leaf block NAME."
+  "Ensure PKG is installed with package.el for the leaf block NAME."
   `(progn
      (leaf-safe-push ',pkg package-selected-packages 'no-dup)
      (unless (package-installed-p ',pkg)

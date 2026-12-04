@@ -2516,7 +2516,18 @@ Example:
 ;; there are only tested running (leaf-key-describe-bindings) with no error
 (when (version<= "24.4" emacs-version)
   (cort-deftest leaf/leaf-key-describe
-    '((:equal (leaf-key-describe-bindings) (leaf-key-describe-bindings)))))
+    '((:equal (leaf-key-describe-bindings) (leaf-key-describe-bindings))))
+  (cort-deftest-with-equal leaf/leaf-key-list-refresh
+    '(((let ((global-map (make-sparse-keymap))
+             (leaf-key-bindlist nil))
+         (leaf-key "<f5>" #'ignore)
+         (with-temp-buffer
+           (leaf-key-list-mode)
+           (leaf-key "<f6>" #'ignore)
+           (revert-buffer)
+           (goto-char (point-min))
+           (and (search-forward "<f6>" nil t) t)))
+       t))))
 
 (cort-deftest-with-macroexpand leaf/leaf-key*
   '(((leaf-key* "C-M-i" 'flyspell-correct-wrapper)
@@ -2947,8 +2958,27 @@ Example:
     ((leaf-normalize-list-in-list '((x . 'y) ((a b c) . #'d)) 'dotlist) '((x . 'y) (a . #'d) (b . #'d) (c . #'d)))
     ((leaf-normalize-list-in-list '((x . 'y) ((a b c) . (lambda (v) v))) 'dotlist) '((x . 'y) (a . (lambda (v) v)) (b . (lambda (v) v)) (c . (lambda (v) v))))))
 
+(cort-deftest-with-equal leaf/leaf-alist-get
+  '(((let ((testfn (lambda (key candidate)
+                     (string= key (downcase candidate)))))
+       (list (leaf-alist-get "two" '(nil ("TWO" . 2) ("two" . 3))
+                             'missing nil testfn)
+             (leaf-alist-get "two" '(("TWO" . nil)) 'missing nil testfn)
+             (leaf-alist-get "three" '(("TWO" . 2)) 'missing nil testfn)))
+     '(2 nil missing))))
+
 (cort-deftest-with-equal leaf/leaf-form-regexp
   '(((with-temp-buffer
+       (emacs-lisp-mode)
+       (let* ((regexp (cadr (assoc "Leaf" lisp-imenu-generic-expression)))
+              (comment ";; preceding line\n")
+              (source (concat comment "(leaf package-foo)")))
+         (string-match regexp source)
+         (list (- (match-beginning 0) (length comment))
+               (match-string 1 source))))
+     '(0 "package-foo"))
+
+    ((with-temp-buffer
        (require 'imenu)
        (emacs-lisp-mode)
        (insert
