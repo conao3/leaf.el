@@ -147,7 +147,14 @@ Same as `list' but this macro does not evaluate any arguments."
    :custom*           `(,@(mapcar (lambda (elm) `(customize-set-variable ',(car elm) ,(cdr elm) ,(leaf--create-custom-comment :custom*))) leaf--value) ,@leaf--body)
    :pl-custom         `(,@(mapcar (lambda (elm) `(customize-set-variable ',(car elm) (leaf-handler-auth ,leaf--name ,(car elm) ,(cdr elm)) ,(leaf--create-custom-comment :pl-custom (cdr elm)))) leaf--value) ,@leaf--body)
    :auth-custom       `(,@(mapcar (lambda (elm) `(customize-set-variable ',(car elm) (leaf-handler-auth ,leaf--name ,(car elm) ,(cdr elm)) ,(leaf--create-custom-comment :auth-custom (cdr elm)))) leaf--value) ,@leaf--body)
-   :custom-face       `((custom-set-faces ,@(mapcar (lambda (elm) `'(,(car elm) ,(car (cddr elm)) nil ,(leaf--create-custom-comment :custom-face))) leaf--value)) ,@leaf--body)
+   :custom-face       (let ((comment (leaf--create-custom-comment :custom-face)))
+                        `((custom-set-faces
+                           ,@(mapcar (lambda (elm)
+                                       (if (eq (cadr elm) backquote-backquote-symbol)
+                                           `(list ',(car elm) ,(cdr elm) nil ,comment)
+                                         `'(,(car elm) ,(caddr elm) nil ,comment)))
+                                     leaf--value))
+                          ,@leaf--body))
    :init              `(,@leaf--value ,@leaf--body)
 
    :require           `(,@(mapcar (lambda (elm) `(require ',elm)) leaf--value) ,@leaf--body)
@@ -854,40 +861,60 @@ If NO-DUP is non-nil, do not `push' if the element already exists."
   "List of bindings performed by `leaf-key'.
 Elements have the form (MAP KEY CMD ORIGINAL-CMD PATH)")
 
-(defmacro leaf-key (key command &optional keymap)
-  "Bind KEY to COMMAND in KEYMAP (\=`global-map\=' if not passed).
+(defun leaf-key--bind (key command map map-name path &optional binding-name)
+  "Bind KEY to COMMAND in MAP, recording MAP-NAME and source PATH.
+Use BINDING-NAME to display a named prefix keymap in the bindings list."
+  (let* ((keyseq (if (vectorp key) key (kbd key)))
+         (old (lookup-key map keyseq))
+         (name (or binding-name
+                   (cond ((symbolp command) command)
+                         ((functionp command) '*lambda-function*)
+                         ((eq (car-safe command) 'menu-item) '*menu-item*))))
+         (entry (list map-name (if (stringp key) key (key-description key))
+                      name (unless (numberp old) old) path)))
+    (prog1 (define-key map keyseq command)
+      (leaf-safe-push entry leaf-key-bindlist))))
 
-KEY-NAME may be a vector, in which case it is passed straight to
-\=`define-key\='.  Or it may be a string to be interpreted as spelled-out
-keystrokes.  See documentation of \=`edmacro-mode\=' for details.
+(defmacro leaf-key (key command &optional keymap)
+  "Bind KEY to COMMAND in KEYMAP (`global-map' if not passed).
+
+KEY may be a vector, in which case it is passed straight to
+`define-key'.  Or it may be a string to be interpreted as spelled-out
+keystrokes.  See documentation of `edmacro-mode' for details.
 
 COMMAND can be an interactive function, a lambda form, a menu item,
 or a form that returns one of these.
 
-KEYMAP, if present, should be a keymap and not a quoted symbol.
+KEYMAP, if present, should be a quoted keymap name.
 For example:
-  (leaf-key \"M-h\" #\='some-interactive-function my-mode-map)
+  (leaf-key \"M-h\" #\='some-interactive-function \='my-mode-map)
 
 You can also use [remap COMMAND] as KEY.
 For example:
   (leaf-key [remap backward-sentence] \='sh-beginning-of-command)"
-  (let* ((key*     (eval key))
-         (command* (eval command))
-         (keymap*  (eval keymap))
-         (bindto   (cond ((symbolp command*) command*)
-                         ((eq (car-safe command*) 'lambda) '*lambda-function*)
-                         ((functionp command*) '*lambda-function*)
-                         ((eq (car-safe command*) 'menu-item) '*menu-item*)))
-         (mmap     (or keymap* 'global-map))
-         (vecp     (vectorp key*))
-         (path     (leaf-this-file))
-         (_mvec    (if (vectorp key*) key* (read-kbd-macro key*)))
-         (mstr     (if (stringp key*) key* (key-description key*))))
-    `(let* ((old (lookup-key ,mmap ,(if vecp key* `(kbd ,key*))))
-            (value ,(list '\` `(,mmap ,mstr ,bindto ,',(and old (not (numberp old)) old) ,path))))
-       (leaf-safe-push value leaf-key-bindlist)
-       (define-key ,mmap ,(if vecp key* `(kbd ,key*))
-                   ,(if (eq bindto '*lambda-function*) command* `',command*)))))
+  (let* ((key (eval key))
+         (map-name (or (eval keymap) 'global-map))
+         (definition
+          (cond
+           ((or (eq (car-safe command) 'lambda)
+                (and (eq (car-safe command) 'function)
+                     (eq (car-safe (cadr command)) 'lambda)))
+            ;; Leave inline lambdas in the caller's lexical environment.
+            command)
+           (t
+            (let ((value (eval command)))
+              (if (eq (car-safe value) 'lambda)
+                  `(function ,value)
+                `',value))))))
+    `(leaf-key--bind ,key ,definition ,map-name ',map-name ,(leaf-this-file))))
+
+(defun leaf-key--binding-p (form)
+  "Return non-nil if FORM is a single key binding pair."
+  (and (consp form)
+       (condition-case nil
+           (let ((key (eval (car form))))
+             (or (stringp key) (vectorp key)))
+         (error nil))))
 
 (defmacro leaf-key* (key command)
   "Similar to `leaf-key', but overrides any mode-specific bindings.
@@ -913,17 +940,11 @@ OPTIONAL:
   If omit :package of BIND, fill it in LEAF_KEYS-FORM.
 
 NOTE: BIND can also accept list of these."
-  (let ((pairp (lambda (x)
-                 (condition-case _err
-                     (and (listp x)
-                          (or (stringp (eval (car x)))
-                              (vectorp (eval (car x)))))
-                   (error nil))))
-        recurfn forms bds fns)
+  (let (recurfn forms bds fns)
     (setq recurfn
           (lambda (bind)
             (cond
-             ((funcall pairp bind)
+             ((leaf-key--binding-p bind)
               (push (if bind-keymap
                         `(leaf-key-bind-keymap ,(car bind) ,(cdr bind) nil ,bind-keymap-pkg)
                       (if (atom (cdr bind))
@@ -937,7 +958,7 @@ NOTE: BIND can also accept list of these."
               (let* ((map (leaf-sym-from-keyword (car bind)))
                      (pkg (leaf-plist-get :package (cdr bind)))
                      (elmbind (if pkg (nthcdr 3 bind) (nthcdr 1 bind)))
-                     (elmbinds (if (funcall pairp (car elmbind)) elmbind (car elmbind)))
+                     (elmbinds (if (leaf-key--binding-p (car elmbind)) elmbind (car elmbind)))
                      (form `(progn
                               ,@(mapcar
                                  (lambda (elm)
@@ -963,7 +984,7 @@ NOTE: BIND can also accept list of these."
 (defmacro leaf-keys* (bind)
   "Similar to `leaf-keys' but bind BIND to `leaf-key-override-global-map'.
 BIND must not contain :{{map}}."
-  (let ((binds (if (and (atom (car bind)) (atom (cdr bind))) `(,bind) bind)))
+  (let ((binds (if (leaf-key--binding-p bind) `(,bind) bind)))
     `(leaf-keys (:leaf-key-override-global-map ,@binds))))
 
 ;;; leaf-keys-bind-keymap
@@ -971,9 +992,13 @@ BIND must not contain :{{map}}."
 (defmacro leaf-key-bind-keymap (key kmap &optional keymap pkg)
   "Bind KEY to KMAP in KEYMAP (`global-map' if not passed).
 If PKG passed, require PKG before binding."
-  `(progn
-     ,(when pkg `(require ,pkg))
-     (leaf-key ,key ,kmap ,keymap)))
+  (let ((key (eval key))
+        (map-name (or (eval keymap) 'global-map))
+        (named (and kmap (symbolp kmap))))
+    `(progn
+       ,(when pkg `(require ,pkg))
+       (leaf-key--bind ,key ,(if named `(symbol-value ',kmap) kmap)
+                       ,map-name ',map-name ,(leaf-this-file) ,(when named `',kmap)))))
 
 (defmacro leaf-key-bind-keymap* (key keymap &optional pkg)
   "Similar to `leaf-keys-bind-keymap', but overrides any mode-specific bindings.
@@ -1006,25 +1031,21 @@ NOTE: BIND can also accept list of these."
 BIND must not contain :{{map}}.
 If PKG is supplied, require it before binding.
 If DRYRUN-NAME is non-nil, return the binding forms and autoloads."
-  (let ((binds (if (and (atom (car bind)) (atom (cdr bind))) `(,bind) bind)))
+  (let ((binds (if (leaf-key--binding-p bind) `(,bind) bind)))
     `(leaf-keys (:leaf-key-override-global-map ,@binds) ,dryrun-name 'bind-keymap ,pkg)))
 
-(defun leaf-key--binding-entries ()
-  "Return the current rows for `leaf-key-list-mode'."
+(defun leaf-key--binding-entries (&optional map)
+  "Return the current rows for `leaf-key-list-mode'.
+When MAP is non-nil, return only entries for that keymap name."
   (let ((id (length leaf-key-bindlist))
         (formatfn (lambda (elm)
-                    (if (stringp elm)
-                        elm
-                      (prin1-to-string (or elm '---))))))
-    (mapcar (lambda (binding)
-              (prog1 (list id (vector (funcall formatfn (nth 0 binding))
-                                     (funcall formatfn (nth 1 binding))
-                                     (funcall formatfn (nth 2 binding))
-                                     (funcall formatfn (nth 3 binding))
-                                     (funcall formatfn (nth 4 binding))))
-                ;; New bindings are prepended, so count from the oldest.
-                (setq id (1- id))))
-            leaf-key-bindlist)))
+                    (if (stringp elm) elm (prin1-to-string (or elm '---)))))
+        rows)
+    (dolist (binding leaf-key-bindlist (nreverse rows))
+      (when (or (not map) (eq map (car binding)))
+        (push (list id (apply #'vector (mapcar formatfn binding))) rows))
+      ;; New bindings are prepended, so count from the oldest.
+      (setq id (1- id)))))
 
 (define-derived-mode leaf-key-list-mode tabulated-list-mode "Leaf-key Bindings"
   "Major mode for listing bindings configured via `leaf-key'."
@@ -1039,13 +1060,23 @@ If DRYRUN-NAME is non-nil, return the binding forms and autoloads."
   (tabulated-list-init-header))
 
 ;;;###autoload
-(defun leaf-key-describe-bindings ()
-  "Display all the bindings configured via `leaf-key'."
-  (interactive)
+(defun leaf-key-describe-bindings (&optional map)
+  "Display the bindings configured via `leaf-key'.
+With a prefix argument, prompt for a MAP to show only its bindings."
+  (interactive
+   (when current-prefix-arg
+     (let ((maps (delete-dups (mapcar (lambda (entry) (symbol-name (car entry)))
+                                     leaf-key-bindlist))))
+       (unless maps
+         (error "No Leaf key bindings to filter"))
+       (list (intern (completing-read "Show bindings for keymap: " maps nil t))))))
   (require 'tabulated-list)
   (let ((buf (get-buffer-create "*Leaf-key bindings*")))
     (with-current-buffer buf
-      (leaf-key-list-mode))
+      (leaf-key-list-mode)
+      (when map
+        (setq tabulated-list-entries (lambda () (leaf-key--binding-entries map)))
+        (tabulated-list-print)))
     (display-buffer buf)))
 
 

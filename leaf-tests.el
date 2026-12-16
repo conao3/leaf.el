@@ -1003,6 +1003,23 @@ Example:
         '(default ((t (:slant italic))) nil "Customized with leaf in `eruby-mode' block")
         '(eruby-standard-face ((t (:slant italic))) nil "Customized with leaf in `eruby-mode' block"))))))
 
+(when (version<= "24.3" emacs-version)
+  (require 'cl-lib)
+  (cort-deftest-with-equal leaf/custom-face-backquote
+    '(((let (received)
+         (cl-letf (((symbol-function 'custom-set-faces)
+                    (lambda (&rest specs) (setq received specs))))
+           (funcall
+            (eval '(lambda ()
+                     (let ((weight 'bold))
+                       (leaf face-test
+                         :custom-face
+                         ((default mode-line) . `((t (:weight ,weight)))))))
+                  t)))
+         (mapcar (lambda (spec) (list (car spec) (cadr spec))) received))
+       '((default ((t (:weight bold))))
+         (mode-line ((t (:weight bold)))))))))
+
 (cort-deftest-with-macroexpand leaf/pl-custom
   '(
     ;; Emulate customizing `sql-connection-alist' with value taken from `some-plstore'.
@@ -2430,87 +2447,89 @@ Example:
                                 (format "In `macrostep' block, failed to :package of `macrostep'.  Error msg: %s"
                                         (error-message-string err))))))))))))
 
-(when (version< "24.0" emacs-version)
-  (cort-deftest-with-macroexpand leaf/leaf-key
-    '(((leaf-key "C-M-i" 'flyspell-correct-wrapper)
-       (let* ((old (lookup-key global-map (kbd "C-M-i")))
-              (value `(global-map "C-M-i" flyspell-correct-wrapper ,(and old (not (numberp old)) old) nil)))
-         (leaf-safe-push value leaf-key-bindlist)
-         (define-key global-map (kbd "C-M-i") 'flyspell-correct-wrapper)))
+(defvar leaf-test-mode-map nil)
+(defvar leaf-test-prefix-map nil)
 
-      ((leaf-key [remap backward-sentence] 'sh-beginning-of-command)
-       (let* ((old (lookup-key global-map [remap backward-sentence]))
-              (value `(global-map "<remap> <backward-sentence>" sh-beginning-of-command ,(and old (not (numberp old)) old) nil)))
-         (leaf-safe-push value leaf-key-bindlist)
-         (define-key global-map [remap backward-sentence] 'sh-beginning-of-command)))
+(cort-deftest-with-equal leaf/leaf-key
+  '(((let ((global-map (make-sparse-keymap))
+           (leaf-test-mode-map (make-sparse-keymap))
+           (leaf-key-bindlist nil))
+       (leaf-key "C-M-i" 'ignore)
+       (leaf-key [remap backward-sentence] 'sh-beginning-of-command)
+       (leaf-key (vector 'key-chord ?i ?j) 'undo)
+       (leaf-key "C-M-i" 'other-window 'leaf-test-mode-map)
+       (leaf-key "C-M-i" nil)
+       (list (lookup-key global-map (kbd "C-M-i"))
+             (lookup-key global-map [remap backward-sentence])
+             (lookup-key global-map [key-chord 105 106])
+             (lookup-key leaf-test-mode-map (kbd "C-M-i"))
+             (nth 3 (car leaf-key-bindlist))))
+     '(nil sh-beginning-of-command undo other-window ignore))
 
-      ((leaf-key "C-M-i" 'flyspell-correct-wrapper 'c-mode-map)
-       (let* ((old (lookup-key c-mode-map (kbd "C-M-i")))
-              (value `(c-mode-map "C-M-i" flyspell-correct-wrapper ,(and old (not (numberp old)) old) nil)))
-         (leaf-safe-push value leaf-key-bindlist)
-         (define-key c-mode-map (kbd "C-M-i") 'flyspell-correct-wrapper)))
+    ((funcall
+      (eval '(lambda ()
+               (let ((local-map (make-sparse-keymap))
+                     (leaf-key-bindlist nil))
+                 (leaf-key "a" #'ignore 'local-map)
+                 (list (lookup-key local-map "a") (caar leaf-key-bindlist))))
+            t))
+     '(ignore local-map))
 
-      ((leaf-key [remap backward-sentence] 'sh-beginning-of-command 'shell-mode-map)
-       (let* ((old (lookup-key shell-mode-map [remap backward-sentence]))
-              (value `(shell-mode-map "<remap> <backward-sentence>" sh-beginning-of-command ,(and old (not (numberp old)) old) nil)))
-         (leaf-safe-push value leaf-key-bindlist)
-         (define-key shell-mode-map [remap backward-sentence] 'sh-beginning-of-command)))
+    ((let ((global-map (make-sparse-keymap))
+           (leaf-key-bindlist nil))
+       (leaf-key "a" 'ignore)
+       ;; A failed binding must not add a row to the inspector.
+       (condition-case nil (leaf-key "a b" 'ignore) (error nil))
+       (leaf-key "<f7>" '(menu-item "" ignore))
+       (mapcar (lambda (entry) (nth 2 entry)) leaf-key-bindlist))
+     '(*menu-item* ignore))))
 
-      ((leaf-key (vector 'key-chord ?i ?j) 'undo nil)
-       (let* ((old (lookup-key global-map [key-chord 105 106]))
-              (value `(global-map "<key-chord> i j" undo ,(and old (not (numberp old)) old) nil)))
-         (leaf-safe-push value leaf-key-bindlist)
-         (define-key global-map [key-chord 105 106] 'undo)))
+(cort-deftest-with-equal leaf/bind-override-singleton
+  '(((let ((leaf-key-override-global-map (make-sparse-keymap))
+           (leaf-key-bindlist nil))
+       (funcall
+        (eval '(lambda ()
+                 (let ((answer 42))
+                   (leaf test
+                     :bind* ((vector 'f6) . (lambda () (interactive) answer)))))
+              t))
+       (list (funcall (lookup-key leaf-key-override-global-map [f6]))
+             (nth 2 (car leaf-key-bindlist))))
+     '(42 *lambda-function*))))
 
-      ((leaf-key [(control ?x) (control ?f)] 'undo)
-       (let* ((old (lookup-key global-map [(control 120) (control 102)]))
-              (value `(global-map "C-x C-f" undo ,(and old (not (numberp old)) old) nil)))
-         (leaf-safe-push value leaf-key-bindlist)
-         (define-key global-map [(control 120) (control 102)] 'undo)))
-
-      ((leaf-key "M-s O" '(menu-item "" nil :filter (lambda (&optional _) #'other-window)))
-       (let* ((old (lookup-key global-map (kbd "M-s O")))
-              (value `(global-map "M-s O" *menu-item* ,(and old (not (numberp old)) old) nil)))
-         (leaf-safe-push value leaf-key-bindlist)
-         (define-key global-map (kbd "M-s O") '(menu-item "" nil :filter (lambda (&optional _) #'other-window))))))))
-
-(when (version< "24.0" emacs-version)
-  (cort-deftest leaf/leaf-key-lambda
-    `((:equal
-       ',(if (version<= "31" emacs-version)
-             `(let* ((old (lookup-key global-map (kbd "M-s O")))
-                     (value `(global-map "M-s O" *lambda-function* ,(and old (not (numberp old)) old) nil)))
-                (leaf-safe-push value leaf-key-bindlist)
-                (define-key global-map (kbd "M-s O") ,(eval '(lambda () "color-moccur" (interactive) (color-moccur)))))
-           '(let* ((old (lookup-key global-map (kbd "M-s O")))
-                   (value `(global-map "M-s O" *lambda-function* ,(and old (not (numberp old)) old) nil)))
-              (leaf-safe-push value leaf-key-bindlist)
-              (define-key global-map (kbd "M-s O") (lambda () "color-moccur" (interactive) (color-moccur)))))
-       (macroexpand-1 '(leaf-key "M-s O" (lambda () "color-moccur" (interactive) (color-moccur))))))))
-
-(when (version< "24.0" emacs-version)
-  (cort-deftest-with-macroexpand leaf/leaf-key-bind-keymap
-    '(((leaf-key-bind-keymap "C-c p" projectile-command-map)
-       (progn
-         nil
-         (leaf-key "C-c p" projectile-command-map nil)))
-
-      ((leaf-key-bind-keymap "C-c p" projectile-command-map 'c-mode-map)
-       (progn
-         nil
-         (leaf-key "C-c p" projectile-command-map 'c-mode-map)))
-
-      ((leaf-key-bind-keymap "C-c p" projectile-command-map 'c-mode-map 'projectile)
-       (progn
-         (require 'projectile)
-         (leaf-key "C-c p" projectile-command-map 'c-mode-map)))
-
-      ((leaf-key-bind-keymap [remap backward-sentence] projectile-command-map 'shell-mode-map)
-       (progn
-         nil
-         (leaf-key
-	  [remap backward-sentence]
-	  projectile-command-map 'shell-mode-map))))))
+(when (version<= "24.3" emacs-version)
+  (require 'cl-lib)
+  (cort-deftest-with-equal leaf/bind-keymap-runtime
+    '(((let* ((leaf-expand-minimally t)
+              (global-map (make-sparse-keymap))
+              (leaf-key-override-global-map (make-sparse-keymap))
+              (leaf-test-prefix-map nil)
+              (leaf-key-bindlist nil)
+              (original-require (symbol-function 'require))
+              (load-count 0)
+              (configure
+               (byte-compile
+                (eval '(lambda ()
+                         (leaf leaf-test-prefix
+                           :bind-keymap ([f6] . leaf-test-prefix-map)
+                           :bind-keymap* ((vector 'f7) . leaf-test-prefix-map)))
+                      t))))
+         (cl-letf (((symbol-function 'require)
+                    (lambda (feature &rest args)
+                      (if (eq feature 'leaf-test-prefix)
+                          (progn
+                            (setq load-count (1+ load-count))
+                            (unless leaf-test-prefix-map
+                              (setq leaf-test-prefix-map (make-sparse-keymap))
+                              (define-key leaf-test-prefix-map "x" 'ignore))
+                            feature)
+                        (apply original-require feature args)))))
+           (funcall configure))
+         (list load-count
+               (lookup-key global-map [f6 ?x])
+               (lookup-key leaf-key-override-global-map [f7 ?x])
+               (mapcar (lambda (entry) (nth 2 entry)) leaf-key-bindlist)))
+       '(2 ignore ignore (leaf-test-prefix-map leaf-test-prefix-map))))))
 
 ;; required `tabulated-list'
 ;; there are only tested running (leaf-key-describe-bindings) with no error
@@ -2527,7 +2546,24 @@ Example:
            (revert-buffer)
            (goto-char (point-min))
            (and (search-forward "<f6>" nil t) t)))
-       t))))
+       t)))
+  (cort-deftest-with-equal leaf/leaf-key-list-filter
+    '(((let ((global-map (make-sparse-keymap))
+             (leaf-key-override-global-map (make-sparse-keymap))
+             (leaf-key-bindlist nil))
+         (unwind-protect
+             (progn
+               (leaf-key "<f5>" #'ignore)
+               (leaf-key* "<f6>" #'ignore)
+               (leaf-key-describe-bindings 'leaf-key-override-global-map)
+               (with-current-buffer "*Leaf-key bindings*"
+                 (leaf-key* "<f7>" #'ignore)
+                 (revert-buffer)
+                 (let ((filtered (mapcar #'car (funcall tabulated-list-entries))))
+                   (leaf-key-describe-bindings)
+                   (list filtered (mapcar #'car (funcall tabulated-list-entries))))))
+           (kill-buffer "*Leaf-key bindings*")))
+       '((3 2) (3 2 1))))))
 
 (cort-deftest-with-macroexpand leaf/leaf-key*
   '(((leaf-key* "C-M-i" 'flyspell-correct-wrapper)

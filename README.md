@@ -886,119 +886,19 @@ If you omit `:package`, use leaf--name as `:package` to lazy load.
 
 ## :bind-keymap, :bind-keymap\* keywords
 
-`:bind-keymap` and `:bind-keymap*` provide frontend for keybind manager for binding keymap.
-
-Basic usage is same as `:bind` and `:bind*`
+Use `:bind-keymap` to bind a prefix key to a keymap variable. Leaf requires
+the named feature before reading the variable, so this also works in a
+byte-compiled init file. Use `:bind-keymap*` for an override binding,
+just as with `:bind*`.
 
 ```emacs-lisp
-(cort-deftest-with-macroexpand leaf/bind-keymap
-  '(
-    ;; cons-cell will be accepted
-    ((leaf projectile
-       :ensure t
-       :bind-keymap ("C-c p" . projectile-command-map))
-     (prog1 'projectile
-       (leaf-handler-package projectile projectile nil)
-       (leaf-keys-bind-keymap (("C-c p" . projectile-command-map))
-                              nil 'projectile)))
-
-    ;; multi cons-cell will be accepted
-    ((leaf projectile
-       :bind-keymap
-       ("C-c p" . projectile-command-map)
-       ("C-%" . ctl-x-5-map))
-     (prog1 'projectile
-       (leaf-keys-bind-keymap (("C-c p" . projectile-command-map)
-                               ("C-%" . ctl-x-5-map))
-                              nil 'projectile)))
-
-    ;; multi cons-cell in list will be accepted
-    ((leaf projectile
-       :bind-keymap (("C-c p" . projectile-command-map)
-                     ("C-%" . ctl-x-5-map)))
-     (prog1 'projectile
-       (leaf-keys-bind-keymap (("C-c p" . projectile-command-map)
-                               ("C-%" . ctl-x-5-map))
-                              nil 'projectile)))
-
-    ;; nested cons-cell list will be accepted
-    ((leaf projectile
-       :bind-keymap (("C-c p" . projectile-command-map)
-                     (("C-^" . ctl-x-4-map)
-                      ("C-%" . ctl-x-5-map))))
-     (prog1 'projectile
-       (leaf-keys-bind-keymap (("C-c p" . projectile-command-map)
-                               ("C-^" . ctl-x-4-map)
-                               ("C-%" . ctl-x-5-map))
-                              nil 'projectile)))
-
-    ;; use keyword at first element to bind specific map
-    ((leaf projectile
-       :bind-keymap (("C-c p" . projectile-command-map)
-                     (:projectile-mode-map
-                      ("C-^" . ctl-x-4-map)
-                      ("C-%" . ctl-x-5-map))))
-     (prog1 'projectile
-       (leaf-keys-bind-keymap (("C-c p" . projectile-command-map)
-                               (projectile-mode-map
-                                :package projectile
-			        ("C-^" . ctl-x-4-map)
-			        ("C-%" . ctl-x-5-map)))
-                              nil 'projectile)))
-
-    ;; specific map at top-level will be accepted
-    ((leaf projectile
-       :bind-keymap
-       ("C-c p" . projectile-command-map)
-       (:projectile-mode-map
-        ("C-^" . ctl-x-4-map)
-        ("C-%" . ctl-x-5-map)))
-     (prog1 'projectile
-       (leaf-keys-bind-keymap (("C-c p" . projectile-command-map)
-                               (projectile-mode-map :package projectile
-			                            ("C-^" . ctl-x-4-map)
-			                            ("C-%" . ctl-x-5-map)))
-                              nil 'projectile)))
-
-    ;; use :package to deffering :isearch-mode-map declared
-    ((leaf projectile
-       :bind-keymap (("C-c p" . projectile-command-map)
-                     (:isearch-mode-map
-                      :package isearch
-                      ("C-^" . ctl-x-4-map)
-                      ("C-%" . ctl-x-5-map))))
-     (prog1 'projectile
-       (leaf-keys-bind-keymap (("C-c p" . projectile-command-map)
-                               (isearch-mode-map :package isearch
-		                                 ("C-^" . ctl-x-4-map)
-		                                 ("C-%" . ctl-x-5-map)))
-                              nil 'projectile)))
-
-    ;; you can use symbol instead of keyword to specify map
-    ((leaf projectile
-       :bind-keymap (("C-c p" . projectile-command-map)
-                     (isearch-mode-map
-                      :package isearch
-                      ("C-^" . ctl-x-4-map)
-                      ("C-%" . ctl-x-5-map))))
-     (prog1 'projectile
-       (leaf-keys-bind-keymap (("C-c p" . projectile-command-map)
-                               (isearch-mode-map :package isearch
-		                                 ("C-^" . ctl-x-4-map)
-		                                 ("C-%" . ctl-x-5-map)))
-                              nil 'projectile)))
-
-    ;; you can use vectors to remap etc
-    ((leaf projectile
-       :ensure t
-       :bind-keymap (([remap isearch-forward] . projectile-command-map)))
-     (prog1 'projectile
-       (leaf-handler-package projectile projectile nil)
-       (leaf-keys-bind-keymap (([remap isearch-forward] . projectile-command-map))
-                              nil 'projectile)))))
+(leaf projectile
+  :bind-keymap ("C-c p" . projectile-command-map))
 ```
 
-
+Run `M-x leaf-key-describe-bindings` to inspect all Leaf bindings, including
+prefix bindings. Use `C-u M-x leaf-key-describe-bindings` to show only one
+keymap. Press `g` in the bindings buffer to refresh the current view.
 
 # Configure variables keywords
 
@@ -1012,7 +912,14 @@ Now that the proper Elisp packaging practices have become widely known, it is a 
 
 You can of course set multiple variables and set the evaluation result of the S expression to a variable.
 
-The value set to `custom-face` should also be quoted to emphasize uniformity as `leaf`.
+Give `:custom-face` a quoted face spec, or use backquote to interpolate
+values when the Leaf form runs.
+
+```emacs-lisp
+(let ((weight 'bold))
+  (leaf my-faces
+    :custom-face (mode-line . `((t (:weight ,weight))))))
+```
 
 ```emacs-lisp
 (cort-deftest-with-macroexpand leaf/custom
