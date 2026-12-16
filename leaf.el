@@ -864,7 +864,7 @@ Elements have the form (MAP KEY CMD ORIGINAL-CMD PATH)")
 (defun leaf-key--bind (key command map map-name path &optional binding-name)
   "Bind KEY to COMMAND in MAP, recording MAP-NAME and source PATH.
 Use BINDING-NAME to display a named prefix keymap in the bindings list."
-  (let* ((keyseq (if (vectorp key) key (kbd key)))
+  (let* ((keyseq (if (vectorp key) key (read-kbd-macro key)))
          (old (lookup-key map keyseq))
          (name (or binding-name
                    (cond ((symbolp command) command)
