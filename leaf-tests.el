@@ -2508,12 +2508,12 @@ Example:
               (original-require (symbol-function 'require))
               (load-count 0)
               (configure
-               (byte-compile
-                (eval '(lambda ()
-                         (leaf leaf-test-prefix
-                           :bind-keymap ([f6] . leaf-test-prefix-map)
-                           :bind-keymap* ((vector 'f7) . leaf-test-prefix-map)))
-                      t))))
+               (let ((lexical-binding t))
+                 (byte-compile
+                  '(lambda ()
+                     (leaf leaf-test-prefix
+                       :bind-keymap ([f6] . leaf-test-prefix-map)
+                       :bind-keymap* ((vector 'f7) . leaf-test-prefix-map)))))))
          (cl-letf (((symbol-function 'require)
                     (lambda (feature &rest args)
                       (if (eq feature 'leaf-test-prefix)

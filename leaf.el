@@ -152,7 +152,7 @@ Same as `list' but this macro does not evaluate any arguments."
                            ,@(mapcar (lambda (elm)
                                        (if (eq (cadr elm) backquote-backquote-symbol)
                                            `(list ',(car elm) ,(cdr elm) nil ,comment)
-                                         `'(,(car elm) ,(caddr elm) nil ,comment)))
+                                         `'(,(car elm) ,(nth 2 elm) nil ,comment)))
                                      leaf--value))
                           ,@leaf--body))
    :init              `(,@leaf--value ,@leaf--body)
