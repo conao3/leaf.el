@@ -2840,6 +2840,22 @@ Example:
        '(progn
           (leaf-key-bind-keymap "r" dired-filter-mark-map 'dired-mode-map 'dired-filter))))))
 
+(cort-deftest-with-equal leaf/leaf-expand
+  '(((unwind-protect
+         (with-temp-buffer
+           (insert "(leaf foo :config (bar))")
+           (goto-char (point-min))
+           (leaf-expand)
+           (leaf-expand)
+           (with-current-buffer leaf-expand-buffer-name
+             (list major-mode
+                   buffer-read-only
+                   (key-binding "q")
+                   (and (string-match-p "(prog1 'foo" (buffer-string)) t))))
+       (when (get-buffer leaf-expand-buffer-name)
+         (kill-buffer leaf-expand-buffer-name)))
+     '(emacs-lisp-mode t View-quit t))))
+
 ;; required `tabulated-list'
 ;; there are only tested running (leaf-key-describe-bindings) with no error
 (when (version<= "24.4" emacs-version)
