@@ -2445,7 +2445,184 @@ Example:
               (error
                (display-warning 'leaf
                                 (format "In `macrostep' block, failed to :package of `macrostep'.  Error msg: %s"
+                                        (error-message-string err))))))))))
+
+    ;; Pin to an archive specified as a symbol, string, keyword, or quoted symbol.
+    ((leaf-handler-package hoge hoge melpa-stable)
+     (progn
+       (unless (boundp 'package-pinned-packages)
+         (setq package-pinned-packages nil))
+       (add-to-list 'package-pinned-packages '(hoge . "melpa-stable"))
+       (leaf-safe-push 'hoge package-selected-packages 'no-dup)
+       (unless (package-installed-p 'hoge)
+         (when (and (bound-and-true-p package-archive-contents)
+                    (fboundp 'package-read-all-archive-contents))
+           (package-read-all-archive-contents))
+         (unless (assoc 'hoge package-archive-contents)
+           (package-refresh-contents))
+         (condition-case _err
+             (package-install 'hoge)
+           (error
+            (package-refresh-contents)
+            (condition-case err
+                (package-install 'hoge)
+              (error
+               (display-warning 'leaf
+                                (format "In `hoge' block, failed to :package of `hoge'.  Error msg: %s"
+                                        (error-message-string err))))))))))
+
+    ((leaf-handler-package hoge hoge "melpa-stable")
+     (progn
+       (unless (boundp 'package-pinned-packages)
+         (setq package-pinned-packages nil))
+       (add-to-list 'package-pinned-packages '(hoge . "melpa-stable"))
+       (leaf-safe-push 'hoge package-selected-packages 'no-dup)
+       (unless (package-installed-p 'hoge)
+         (when (and (bound-and-true-p package-archive-contents)
+                    (fboundp 'package-read-all-archive-contents))
+           (package-read-all-archive-contents))
+         (unless (assoc 'hoge package-archive-contents)
+           (package-refresh-contents))
+         (condition-case _err
+             (package-install 'hoge)
+           (error
+            (package-refresh-contents)
+            (condition-case err
+                (package-install 'hoge)
+              (error
+               (display-warning 'leaf
+                                (format "In `hoge' block, failed to :package of `hoge'.  Error msg: %s"
+                                        (error-message-string err))))))))))
+
+    ((leaf-handler-package hoge hoge :melpa-stable)
+     (progn
+       (unless (boundp 'package-pinned-packages)
+         (setq package-pinned-packages nil))
+       (add-to-list 'package-pinned-packages '(hoge . "melpa-stable"))
+       (leaf-safe-push 'hoge package-selected-packages 'no-dup)
+       (unless (package-installed-p 'hoge)
+         (when (and (bound-and-true-p package-archive-contents)
+                    (fboundp 'package-read-all-archive-contents))
+           (package-read-all-archive-contents))
+         (unless (assoc 'hoge package-archive-contents)
+           (package-refresh-contents))
+         (condition-case _err
+             (package-install 'hoge)
+           (error
+            (package-refresh-contents)
+            (condition-case err
+                (package-install 'hoge)
+              (error
+               (display-warning 'leaf
+                                (format "In `hoge' block, failed to :package of `hoge'.  Error msg: %s"
+                                        (error-message-string err))))))))))
+
+    ((leaf-handler-package hoge hoge 'melpa-stable)
+     (progn
+       (unless (boundp 'package-pinned-packages)
+         (setq package-pinned-packages nil))
+       (add-to-list 'package-pinned-packages '(hoge . "melpa-stable"))
+       (leaf-safe-push 'hoge package-selected-packages 'no-dup)
+       (unless (package-installed-p 'hoge)
+         (when (and (bound-and-true-p package-archive-contents)
+                    (fboundp 'package-read-all-archive-contents))
+           (package-read-all-archive-contents))
+         (unless (assoc 'hoge package-archive-contents)
+           (package-refresh-contents))
+         (condition-case _err
+             (package-install 'hoge)
+           (error
+            (package-refresh-contents)
+            (condition-case err
+                (package-install 'hoge)
+              (error
+               (display-warning 'leaf
+                                (format "In `hoge' block, failed to :package of `hoge'.  Error msg: %s"
                                         (error-message-string err))))))))))))
+
+(cort-deftest-with-macroexpand-let leaf/handler-package-default-pin
+    ((leaf-options-ensure-default-pin 'melpa-stable))
+  '(((leaf-handler-package hoge hoge nil)
+     (progn
+       (unless (boundp 'package-pinned-packages)
+         (setq package-pinned-packages nil))
+       (add-to-list 'package-pinned-packages '(hoge . "melpa-stable"))
+       (leaf-safe-push 'hoge package-selected-packages 'no-dup)
+       (unless (package-installed-p 'hoge)
+         (when (and (bound-and-true-p package-archive-contents)
+                    (fboundp 'package-read-all-archive-contents))
+           (package-read-all-archive-contents))
+         (unless (assoc 'hoge package-archive-contents)
+           (package-refresh-contents))
+         (condition-case _err
+             (package-install 'hoge)
+           (error
+            (package-refresh-contents)
+            (condition-case err
+                (package-install 'hoge)
+              (error
+               (display-warning 'leaf
+                                (format "In `hoge' block, failed to :package of `hoge'.  Error msg: %s"
+                                        (error-message-string err))))))))))
+
+    ((leaf-handler-package hoge hoge gnu)
+     (progn
+       (unless (boundp 'package-pinned-packages)
+         (setq package-pinned-packages nil))
+       (add-to-list 'package-pinned-packages '(hoge . "gnu"))
+       (leaf-safe-push 'hoge package-selected-packages 'no-dup)
+       (unless (package-installed-p 'hoge)
+         (when (and (bound-and-true-p package-archive-contents)
+                    (fboundp 'package-read-all-archive-contents))
+           (package-read-all-archive-contents))
+         (unless (assoc 'hoge package-archive-contents)
+           (package-refresh-contents))
+         (condition-case _err
+             (package-install 'hoge)
+           (error
+            (package-refresh-contents)
+            (condition-case err
+                (package-install 'hoge)
+              (error
+               (display-warning 'leaf
+                                (format "In `hoge' block, failed to :package of `hoge'.  Error msg: %s"
+                                        (error-message-string err))))))))))))
+
+(defvar package-pinned-packages)
+(defvar package-selected-packages)
+(defvar package-archive-contents)
+
+(when (version<= "24.3" emacs-version)
+  (require 'cl-lib)
+  (cort-deftest-with-equal leaf/handler-package-pin-runtime
+    '(((let ((package-pinned-packages nil)
+             (package-selected-packages nil)
+             (package-archive-contents '((hoge . old)))
+             (read-count 0)
+             (installed nil))
+         (cl-letf (((symbol-function 'package-installed-p)
+                    (lambda (pkg) (memq pkg installed)))
+                   ((symbol-function 'package-read-all-archive-contents)
+                    (lambda ()
+                      (setq read-count (1+ read-count))
+                      (setq package-archive-contents
+                            (list (cons 'hoge (cdr (assoc 'hoge package-pinned-packages)))))))
+                   ((symbol-function 'package-refresh-contents)
+                    (lambda () (error "Unexpected network refresh")))
+                   ((symbol-function 'package-install)
+                    (lambda (pkg) (push pkg installed))))
+           (leaf hoge :ensure (t . melpa-stable))
+           (leaf hoge :ensure (t . melpa-stable)))
+         (list package-pinned-packages
+               package-selected-packages
+               package-archive-contents
+               read-count
+               installed))
+       '(((hoge . "melpa-stable"))
+         (hoge)
+         ((hoge . "melpa-stable"))
+         1
+         (hoge))))))
 
 (defvar leaf-test-mode-map nil)
 (defvar leaf-test-prefix-map nil)

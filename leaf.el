@@ -438,8 +438,7 @@ If non-nil, disabled keywords of `leaf-expand-minimally-suppress-keywords'."
 
 (defcustom leaf-options-ensure-default-pin nil
   "Set the default pin with :package.
-\='nil is using package manager default.
-This feature is not yet implemented."
+\='nil is using package manager default."
   :type 'sexp
   :group 'leaf)
 
@@ -1131,29 +1130,45 @@ FN also accept list of FN."
      (when file
       (add-to-list 'leaf--paths (cons ',name file)))))
 
-(defmacro leaf-handler-package (name pkg _pin)
-  "Ensure PKG is installed with package.el for the leaf block NAME."
-  `(progn
-     (leaf-safe-push ',pkg package-selected-packages 'no-dup)
-     (unless (package-installed-p ',pkg)
-       (unless (assoc ',pkg package-archive-contents)
-         (package-refresh-contents))
-       (condition-case _err
-           (package-install ',pkg)
-         (error
-          (package-refresh-contents)
-          (condition-case err
-              (package-install ',pkg)
-            (error
-             (display-warning 'leaf
-                              (format
-                               ,(concat
-                                 (format "In `%s' block" name)
-                                 (when load-file-name
-                                   (format " at `%s'" load-file-name))
-                                 (format ", failed to :package of `%s'." pkg)
-                                 "  Error msg: %s")
-                               (error-message-string err))))))))))
+(defmacro leaf-handler-package (name pkg pin)
+  "Ensure PKG is installed with package.el for the leaf block NAME.
+When PIN (or `leaf-options-ensure-default-pin') is non-nil, pin PKG
+to that archive in `package-pinned-packages'."
+  (let* ((pin* (or pin leaf-options-ensure-default-pin))
+         (pin* (if (eq (car-safe pin*) 'quote) (cadr pin*) pin*))
+         (archive (when pin*
+                    (if (stringp pin*)
+                        pin*
+                      (symbol-name (leaf-sym-from-keyword pin*))))))
+    `(progn
+       ,@(when archive
+           `((unless (boundp 'package-pinned-packages)
+               (setq package-pinned-packages nil))
+             (add-to-list 'package-pinned-packages '(,pkg . ,archive))))
+       (leaf-safe-push ',pkg package-selected-packages 'no-dup)
+       (unless (package-installed-p ',pkg)
+         ,@(when archive
+             `((when (and (bound-and-true-p package-archive-contents)
+                          (fboundp 'package-read-all-archive-contents))
+                 (package-read-all-archive-contents))))
+         (unless (assoc ',pkg package-archive-contents)
+           (package-refresh-contents))
+         (condition-case _err
+             (package-install ',pkg)
+           (error
+            (package-refresh-contents)
+            (condition-case err
+                (package-install ',pkg)
+              (error
+               (display-warning 'leaf
+                                (format
+                                 ,(concat
+                                   (format "In `%s' block" name)
+                                   (when load-file-name
+                                     (format " at `%s'" load-file-name))
+                                   (format ", failed to :package of `%s'." pkg)
+                                   "  Error msg: %s")
+                                 (error-message-string err)))))))))))
 
 (defmacro leaf-handler-vc (_name spec &optional _local-path)
   "Handler for :vc SPEC for leaf block NAME.
