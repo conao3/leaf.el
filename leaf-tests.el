@@ -984,6 +984,88 @@ Example:
     ;;    (customize-set-variable 'to-disable3 nil "Customized with leaf in foo-package block")))
     ))
 
+(if (fboundp 'setopt)
+    (cort-deftest-with-macroexpand leaf/setopt
+      '(
+        ;; cons-cell will be accepted
+        ((leaf foo-package
+           :setopt (foo-package-to-enable . t))
+         (prog1 'foo-package
+           (setopt foo-package-to-enable t)))
+
+        ;; multi cons-cell in list will be accepted
+        ((leaf foo-package
+           :setopt ((foo-package-to-enable   . t)
+                    (foo-package-to-disable  . nil)
+                    (foo-package-to-symbol   . 'symbol)
+                    (foo-package-to-function . #'ignore)
+                    (foo-package-to-lambda   . (lambda (elm) (message elm)))))
+         (prog1 'foo-package
+           (setopt foo-package-to-enable t)
+           (setopt foo-package-to-disable nil)
+           (setopt foo-package-to-symbol 'symbol)
+           (setopt foo-package-to-function #'ignore)
+           (setopt foo-package-to-lambda (lambda (elm) (message elm)))))
+
+        ;; distribution feature is supported
+        ((leaf foo-package
+           :setopt (((to-enable1 to-enable2) . t)
+                    ((to-disable1 to-disable2) . nil)))
+         (prog1 'foo-package
+           (setopt to-enable1 t)
+           (setopt to-enable2 t)
+           (setopt to-disable1 nil)
+           (setopt to-disable2 nil)))))
+  (cort-deftest-with-macroexpand leaf/setopt
+    '(
+      ;; cons-cell falls back to `customize-set-variable' on Emacs < 29
+      ((leaf foo-package
+         :setopt (foo-package-to-enable . t))
+       (prog1 'foo-package
+         (customize-set-variable 'foo-package-to-enable t "Customized with leaf in `foo-package' block")))
+
+      ;; multi cons-cell in list will be accepted
+      ((leaf foo-package
+         :setopt ((foo-package-to-enable   . t)
+                  (foo-package-to-disable  . nil)
+                  (foo-package-to-symbol   . 'symbol)
+                  (foo-package-to-function . #'ignore)
+                  (foo-package-to-lambda   . (lambda (elm) (message elm)))))
+       (prog1 'foo-package
+         (customize-set-variable 'foo-package-to-enable t "Customized with leaf in `foo-package' block")
+         (customize-set-variable 'foo-package-to-disable nil "Customized with leaf in `foo-package' block")
+         (customize-set-variable 'foo-package-to-symbol 'symbol "Customized with leaf in `foo-package' block")
+         (customize-set-variable 'foo-package-to-function #'ignore "Customized with leaf in `foo-package' block")
+         (customize-set-variable 'foo-package-to-lambda (lambda (elm) (message elm)) "Customized with leaf in `foo-package' block")))
+
+      ;; distribution feature is supported
+      ((leaf foo-package
+         :setopt (((to-enable1 to-enable2) . t)
+                  ((to-disable1 to-disable2) . nil)))
+       (prog1 'foo-package
+         (customize-set-variable 'to-enable1 t "Customized with leaf in `foo-package' block")
+         (customize-set-variable 'to-enable2 t "Customized with leaf in `foo-package' block")
+         (customize-set-variable 'to-disable1 nil "Customized with leaf in `foo-package' block")
+         (customize-set-variable 'to-disable2 nil "Customized with leaf in `foo-package' block"))))))
+
+(defvar leaf-test-setopt-log nil)
+(defcustom leaf-test-setopt-option 0
+  "Test option for `:setopt'."
+  :type 'integer
+  :group 'leaf
+  :set (lambda (sym val)
+         (push (cons sym val) leaf-test-setopt-log)
+         (set-default sym val)))
+
+(cort-deftest-with-equal leaf/setopt-runtime
+  '(((let ((leaf-test-setopt-log nil)
+           (leaf-test-setopt-option 0))
+       (leaf leaf-test-setopt
+         :setopt (leaf-test-setopt-option . 42))
+       (list (default-value 'leaf-test-setopt-option)
+             leaf-test-setopt-log))
+     '(42 ((leaf-test-setopt-option . 42))))))
+
 (cort-deftest-with-macroexpand leaf/custom-face
   '(
     ;; cons-cell will be accepted

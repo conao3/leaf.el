@@ -145,6 +145,12 @@ Same as `list' but this macro does not evaluate any arguments."
 
    :custom            `(,@(mapcar (lambda (elm) `(customize-set-variable ',(car elm) ,(cdr elm) ,(leaf--create-custom-comment :custom))) leaf--value) ,@leaf--body)
    :custom*           `(,@(mapcar (lambda (elm) `(customize-set-variable ',(car elm) ,(cdr elm) ,(leaf--create-custom-comment :custom*))) leaf--value) ,@leaf--body)
+   :setopt            `(,@(mapcar (lambda (elm)
+                                    (if (fboundp 'setopt)
+                                        `(setopt ,(car elm) ,(cdr elm))
+                                      `(customize-set-variable ',(car elm) ,(cdr elm) ,(leaf--create-custom-comment :setopt))))
+                                  leaf--value)
+                        ,@leaf--body)
    :pl-custom         `(,@(mapcar (lambda (elm) `(customize-set-variable ',(car elm) (leaf-handler-auth ,leaf--name ,(car elm) ,(cdr elm)) ,(leaf--create-custom-comment :pl-custom (cdr elm)))) leaf--value) ,@leaf--body)
    :auth-custom       `(,@(mapcar (lambda (elm) `(customize-set-variable ',(car elm) (leaf-handler-auth ,leaf--name ,(car elm) ,(cdr elm)) ,(leaf--create-custom-comment :auth-custom (cdr elm)))) leaf--value) ,@leaf--body)
    :custom-face       (let ((comment (leaf--create-custom-comment :custom-face)))
@@ -212,7 +218,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
                       :defun
                       :pl-setq :pl-pre-setq :pl-setq-default :pl-custom
                       :auth-custom :auth-pre-setq :auth-setq :auth-setq-default
-                      :setq :pre-setq :setq-default :custom :custom-face))
+                      :setq :pre-setq :setq-default :custom :setopt :custom-face))
      ;; Accept: (sym . val), ((sym sym ...) . val), (sym sym ... . val)
      ;; Return: list of pair (sym . val)
      ;; Note  : atom ('t, 'nil, symbol) is just ignored
@@ -232,7 +238,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
                 ((memq leaf--key (list :pl-custom :pl-pre-setq :pl-setq :pl-setq-default
                                        :auth-custom :auth-pre-setq :auth-setq :auth-setq-default))
                  `(,@elm . leaf-default-plstore))
-                ((memq leaf--key '(:setq :pre-setq :setq-default :custom :custom-face))
+                ((memq leaf--key '(:setq :pre-setq :setq-default :custom :setopt :custom-face))
                  elm)
                 (t
                  elm)))
@@ -360,7 +366,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
                       :hook :defun
                       :pl-setq :pl-pre-setq :pl-setq-default :pl-custom
                       :auth-custom :auth-pre-setq :auth-setq :auth-setq-default
-                      :setq :pre-setq :setq-default :custom :custom-face))
+                      :setq :pre-setq :setq-default :custom :setopt :custom-face))
      (delq nil
            (mapcar
             (lambda (elm)

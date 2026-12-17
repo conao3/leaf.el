@@ -34,6 +34,7 @@
     "You should depend on (emacs \"24.4\") or the nadvice package if you need `advice-add'."
     "You should depend on (emacs \"24.4\") or the nadvice package if you need `advice-remove'."
     "You should depend on (emacs \"29.1\") if you need `package-vc-install'."
+    "You should depend on (emacs \"29.1\") if you need `setopt'."
     ;; The generalized variable expander already checks the Emacs version.
     "You should depend on (emacs \"24.3\") if you need `gv-define-expander'."
     "You should depend on (emacs \"24.3\") if you need `gv-letplace'."
