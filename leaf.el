@@ -72,11 +72,21 @@ Same as `list' but this macro does not evaluate any arguments."
    :leaf-protect      (if (and leaf--body (eval (car leaf--value))) `((leaf-handler-leaf-protect ,leaf--name ,@leaf--body)) `(,@leaf--body))
    :load-path         `(,@(mapcar (lambda (elm) `(add-to-list 'load-path ,elm)) leaf--value) ,@leaf--body)
    :load-path*        `(,@(mapcar (lambda (elm) `(add-to-list 'load-path (locate-user-emacs-file ,elm))) leaf--value) ,@leaf--body)
-   :leaf-autoload     `(,@(when (car leaf--value) (mapcar (lambda (elm) `(unless (fboundp ',(car elm)) (autoload #',(car elm) ,(cdr elm) nil t))) (reverse leaf--autoload))) ,@leaf--body)
+   :leaf-autoload     `(,@(when (car leaf--value)
+                            (mapcar (lambda (elm)
+                                      (if (consp (cdr elm))
+                                          `(unless (fboundp ',(car elm)) (autoload #',(car elm) ,(cadr elm)))
+                                        `(unless (fboundp ',(car elm)) (autoload #',(car elm) ,(cdr elm) nil t))))
+                                    (reverse leaf--autoload)))
+                        ,@leaf--body)
 
    :defun             `(,@(mapcar (lambda (elm) `(declare-function ,(car elm) ,(symbol-name (cdr elm)))) leaf--value) ,@leaf--body)
    :defvar            `(,@(mapcar (lambda (elm) `(defvar ,elm)) leaf--value) ,@leaf--body)
-   :leaf-defun        `(,@(when (car leaf--value) (mapcar (lambda (elm) `(declare-function ,(car elm) ,(cdr elm))) (reverse leaf--autoload))) ,@leaf--body)
+   :leaf-defun        `(,@(when (car leaf--value)
+                            (mapcar (lambda (elm)
+                                      `(declare-function ,(car elm) ,(if (consp (cdr elm)) (cadr elm) (cdr elm))))
+                                    (reverse leaf--autoload)))
+                        ,@leaf--body)
    :leaf-defvar       `(,@(mapcar (lambda (elm) `(defvar ,elm)) leaf--value) ,@leaf--body)
    :preface           `(,@leaf--value ,@leaf--body)
 
@@ -106,6 +116,7 @@ Same as `list' but this macro does not evaluate any arguments."
                           leaf--body))
 
    :commands          (progn (leaf-register-autoload leaf--value leaf--name) `(,@leaf--body))
+   :autoload          (progn (leaf-register-autoload leaf--value leaf--name 'non-interactive) `(,@leaf--body))
 
    :bind              (progn
                         (leaf-register-autoload (cadr leaf--value) leaf--name)
@@ -203,7 +214,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
            nil
          (delete-dups (delq nil (leaf-subst t leaf--name ret))))))
 
-    ((memq leaf--key '(:load-path :load-path* :commands :defvar))
+    ((memq leaf--key '(:load-path :load-path* :commands :autoload :defvar))
      ;; Accept: 't, 'nil, symbol and list of these (and nested)
      ;; Return: symbol list.
      ;; Note  : 'nil is just ignored
@@ -414,7 +425,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
 (defcustom leaf-defer-keywords (list
                                 :bind :bind* :repeat-map
                                 :mode :interpreter :magic :magic-fallback
-                                :hook :commands)
+                                :hook :commands :autoload)
   "The specified keyword is interpreted as a defer keyword.
 `leaf' blocks containing the keywords are interpreted as lazy loadable.
 To stop this function, specify ':leaf-defer nil'"
@@ -1233,15 +1244,26 @@ and `(:all ...)' / `(:and ...)' expressions."
         (setq acc (list `(eval-after-load ',node
                            ',(if (cdr acc) `(progn ,@acc) (car acc))))))))))
 
-(defun leaf-register-autoload (fn pkg)
-  "Registor FN as autoload for PKG.
-FN also accept list of FN."
-  (mapc
-   (lambda (elm)
-     (let ((target `(,elm . ,(symbol-name pkg))))
-       (when (and elm (symbolp elm) (not (member target leaf--autoload)))
-         (push target leaf--autoload))))
-   (if (listp fn) fn `(,fn))))
+(defun leaf-register-autoload (fn pkg &optional non-interactive)
+  "Register FN as autoload for PKG.
+FN also accepts a list of symbols.
+When NON-INTERACTIVE is non-nil, register FN without interactive flag."
+  (let ((file (symbol-name pkg)))
+    (mapc
+     (lambda (elm)
+       (when (and elm (symbolp elm))
+         (let ((interactive-entry (cons elm file))
+               (non-interactive-entry (list elm file)))
+           (if non-interactive
+               (unless (or (member interactive-entry leaf--autoload)
+                           (member non-interactive-entry leaf--autoload))
+                 (push non-interactive-entry leaf--autoload))
+             (let ((existing (member non-interactive-entry leaf--autoload)))
+               (if existing
+                   (setcar existing interactive-entry)
+                 (unless (member interactive-entry leaf--autoload)
+                   (push interactive-entry leaf--autoload))))))))
+     (if (listp fn) fn `(,fn)))))
 
 (defmacro leaf-handler-leaf-protect (name &rest body)
   "Meta handler for :leaf-protect in NAME for BODY `leaf' block."

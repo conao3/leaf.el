@@ -2170,6 +2170,42 @@ Example:
        (unless (fboundp 'leaf-plist-get) (autoload #'leaf-plist-get "leaf" nil t))
        (unless (fboundp 'leaf-insert-list-after) (autoload #'leaf-insert-list-after "leaf" nil t))))))
 
+(cort-deftest-with-macroexpand leaf/autoload
+  '(
+    ;; single symbol creates non-interactive autoload and triggers :leaf-defer
+    ((leaf leaf
+       :autoload leaf-pairp
+       :config (leaf-init))
+     (prog1 'leaf
+       (unless (fboundp 'leaf-pairp) (autoload #'leaf-pairp "leaf"))
+       (eval-after-load 'leaf
+         '(progn
+            (leaf-init)))))
+
+    ;; multiple and nested symbols
+    ((leaf leaf
+       :autoload leaf-pairp (leaf-plist-get leaf-flatten))
+     (prog1 'leaf
+       (unless (fboundp 'leaf-pairp) (autoload #'leaf-pairp "leaf"))
+       (unless (fboundp 'leaf-plist-get) (autoload #'leaf-plist-get "leaf"))
+       (unless (fboundp 'leaf-flatten) (autoload #'leaf-flatten "leaf"))))
+
+    ;; :commands takes precedence over :autoload for the same symbol
+    ((leaf leaf
+       :commands leaf-cmd
+       :autoload leaf-cmd leaf-helper)
+     (prog1 'leaf
+       (unless (fboundp 'leaf-cmd) (autoload #'leaf-cmd "leaf" nil t))
+       (unless (fboundp 'leaf-helper) (autoload #'leaf-helper "leaf"))))))
+
+(cort-deftest-with-macroexpand-let leaf/autoload-defun
+    ((leaf-expand-leaf-defun t))
+  '(((leaf leaf
+       :autoload leaf-pairp)
+     (prog1 'leaf
+       (unless (fboundp 'leaf-pairp) (autoload #'leaf-pairp "leaf"))
+       (declare-function leaf-pairp "leaf")))))
+
 (cort-deftest-with-macroexpand leaf/pre-setq
   '(
     ;; :pre-setq setq before `require'
