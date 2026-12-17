@@ -1536,6 +1536,103 @@ Example:
        (leaf-keys-bind-keymap (([remap isearch-forward] . projectile-command-map))
                               nil 'projectile)))))
 
+(cort-deftest-with-macroexpand leaf/repeat-map
+  '(
+    ;; Single repeat map with :exit and :continue-only
+    ((leaf winner
+       :repeat-map
+       (winner-repeat-map
+        ("u" . winner-undo)
+        ("r" . winner-redo)
+        :exit
+        ("q" . ignore)
+        :continue-only
+        ("l" . recenter-top-bottom)))
+     (prog1 'winner
+       (unless (fboundp 'winner-undo) (autoload #'winner-undo "winner" nil t))
+       (unless (fboundp 'winner-redo) (autoload #'winner-redo "winner" nil t))
+       (unless (fboundp 'ignore) (autoload #'ignore "winner" nil t))
+       (unless (fboundp 'recenter-top-bottom) (autoload #'recenter-top-bottom "winner" nil t))
+       (leaf-repeat-map winner-repeat-map
+         (("u" . winner-undo)
+          ("r" . winner-redo)
+          :exit
+          ("q" . ignore)
+          :continue-only
+          ("l" . recenter-top-bottom)))))
+
+    ;; Multiple repeat maps and keyword map name with :doc
+    ((leaf git-gutter
+       :repeat-map
+       ((:git-gutter-nav-repeat-map
+         :doc "Repeat map for git-gutter navigation."
+         ("n" . git-gutter:next-hunk)
+         ("p" . git-gutter:previous-hunk))
+        (git-gutter-stage-repeat-map
+         ("s" . git-gutter:stage-hunk)
+         :exit
+         ("r" . git-gutter:revert-hunk))))
+     (prog1 'git-gutter
+       (unless (fboundp 'git-gutter:next-hunk) (autoload #'git-gutter:next-hunk "git-gutter" nil t))
+       (unless (fboundp 'git-gutter:previous-hunk) (autoload #'git-gutter:previous-hunk "git-gutter" nil t))
+       (unless (fboundp 'git-gutter:stage-hunk) (autoload #'git-gutter:stage-hunk "git-gutter" nil t))
+       (unless (fboundp 'git-gutter:revert-hunk) (autoload #'git-gutter:revert-hunk "git-gutter" nil t))
+       (leaf-repeat-map git-gutter-nav-repeat-map
+         (:doc "Repeat map for git-gutter navigation."
+          ("n" . git-gutter:next-hunk)
+          ("p" . git-gutter:previous-hunk)))
+       (leaf-repeat-map git-gutter-stage-repeat-map
+         (("s" . git-gutter:stage-hunk)
+          :exit
+          ("r" . git-gutter:revert-hunk)))))
+
+    ;; `leaf-repeat-map' expansion
+    ((leaf-repeat-map winner-repeat-map
+       (:doc "Repeat map for winner."
+        ("u" . winner-undo)
+        :exit
+        ("q" . ignore)
+        :continue-only
+        ("l" . recenter-top-bottom)))
+     (progn
+       (defvar winner-repeat-map (make-sparse-keymap) "Repeat map for winner.")
+       (leaf-key "u" #'winner-undo 'winner-repeat-map)
+       (put 'winner-undo 'repeat-map 'winner-repeat-map)
+       (leaf-key "q" #'ignore 'winner-repeat-map)
+       (leaf-key "l" #'recenter-top-bottom 'winner-repeat-map)
+       (leaf-repeat--add-continue 'recenter-top-bottom 'winner-repeat-map)))))
+
+(defvar leaf-test-repeat-map)
+
+(cort-deftest-with-equal leaf/repeat-map-runtime
+  '(((unwind-protect
+         (let ((leaf-key-bindlist nil))
+           (makunbound 'leaf-test-repeat-map)
+           (put 'leaf-test-repeat-a 'repeat-map nil)
+           (put 'leaf-test-repeat-b 'repeat-map nil)
+           (put 'leaf-test-repeat-c 'repeat-continue nil)
+           (leaf leaf-test-repeat
+             :repeat-map
+             (leaf-test-repeat-map
+              ("a" . leaf-test-repeat-a)
+              :exit
+              ("b" . leaf-test-repeat-b)
+              :continue-only
+              ("c" . leaf-test-repeat-c)))
+           (list (keymapp leaf-test-repeat-map)
+                 (lookup-key leaf-test-repeat-map "a")
+                 (lookup-key leaf-test-repeat-map "b")
+                 (lookup-key leaf-test-repeat-map "c")
+                 (get 'leaf-test-repeat-a 'repeat-map)
+                 (get 'leaf-test-repeat-b 'repeat-map)
+                 (get 'leaf-test-repeat-c 'repeat-continue)))
+       (makunbound 'leaf-test-repeat-map)
+       (put 'leaf-test-repeat-a 'repeat-map nil)
+       (put 'leaf-test-repeat-b 'repeat-map nil)
+       (put 'leaf-test-repeat-c 'repeat-continue nil))
+     '(t leaf-test-repeat-a leaf-test-repeat-b leaf-test-repeat-c
+         leaf-test-repeat-map nil (leaf-test-repeat-map)))))
+
 (cort-deftest-with-macroexpand leaf/global-minor-mode
   '(
     ;; symbol will be accepted

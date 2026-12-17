@@ -114,6 +114,12 @@ Same as `list' but this macro does not evaluate any arguments."
                         `((leaf-keys* ,(car leaf--value)) ,@leaf--body))
    :bind-keymap       `((leaf-keys-bind-keymap ,(car leaf--value) nil ',leaf--name) ,@leaf--body)
    :bind-keymap*      `((leaf-keys-bind-keymap* ,(car leaf--value) nil ',leaf--name) ,@leaf--body)
+   :repeat-map        (progn
+                        (leaf-register-autoload (cadr leaf--value) leaf--name)
+                        `(,@(mapcar (lambda (elm)
+                                      `(leaf-repeat-map ,(car elm) ,(cdr elm)))
+                                    (car leaf--value))
+                          ,@leaf--body))
 
    :mode              (progn
                         (leaf-register-autoload (mapcar #'cdr leaf--value) leaf--name)
@@ -278,6 +284,12 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
      ;; Return: a pair like (leaf--value . (fn fn ...))
      (eval `(leaf-keys ,leaf--value ,leaf--name)))
 
+    ((memq leaf--key '(:repeat-map))
+     ;; Accept: (MAP [:doc STR] (KEY . CMD) ... [:exit ...] [:continue ...] [:continue-only ...])
+     ;;         or list of such forms.
+     ;; Return: (((MAP . ITEMS) ...) (FN ...))
+     (leaf--normalize-repeat-maps leaf--value))
+
     ((memq leaf--key '(:leaf-defvar))
      ;; Accept: 't, 'nil, symbol and list of these
      ;; Return: :bind, :bind* specified map variables
@@ -416,7 +428,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
   "The value for all `leaf' blocks for leaf system.")
 
 (defcustom leaf-defer-keywords (list
-                                :bind :bind*
+                                :bind :bind* :repeat-map
                                 :mode :interpreter :magic :magic-fallback
                                 :hook :commands)
   "The specified keyword is interpreted as a defer keyword.
@@ -1049,6 +1061,87 @@ If PKG is supplied, require it before binding.
 If DRYRUN-NAME is non-nil, return the binding forms and autoloads."
   (let ((binds (if (leaf-key--binding-p bind) `(,bind) bind)))
     `(leaf-keys (:leaf-key-override-global-map ,@binds) ,dryrun-name 'bind-keymap ,pkg)))
+
+;;; leaf-repeat-map
+
+(defun leaf-repeat--add-continue (sym map)
+  "Add MAP to SYM's `repeat-continue' property unless already enabled."
+  (let ((cur (get sym 'repeat-continue)))
+    (cond
+     ((eq cur t) nil)
+     ((listp cur)
+      (unless (memq map cur)
+        (put sym 'repeat-continue (cons map cur))))
+     ((not (eq cur map))
+      (put sym 'repeat-continue (list map cur))))))
+
+(defun leaf--normalize-repeat-maps (forms)
+  "Normalize `:repeat-map' FORMS into (((MAP . ITEMS) ...) (FN ...))."
+  (let (specs fns collect)
+    (setq collect
+          (lambda (item)
+            (cond
+             ((null item) nil)
+             ((and (consp item) (car item) (symbolp (car item))
+                   (not (memq (car item) '(:exit :continue :continue-only :doc))))
+              (let ((map (leaf-sym-from-keyword (car item)))
+                    (rest (cdr item))
+                    (items nil))
+                (while rest
+                  (let ((el (pop rest)))
+                    (cond
+                     ((eq el :doc)
+                      (setq items (append items (list :doc (pop rest)))))
+                     ((memq el '(:exit :continue :continue-only))
+                      (setq items (append items (list el))))
+                     ((leaf-key--binding-p el)
+                      (when (and (cdr el) (symbolp (cdr el)))
+                        (push (cdr el) fns))
+                      (setq items (append items (list el))))
+                     ((listp el)
+                      (dolist (sub el)
+                        (when (leaf-key--binding-p sub)
+                          (when (and (cdr sub) (symbolp (cdr sub)))
+                            (push (cdr sub) fns))
+                          (setq items (append items (list sub)))))))))
+                (push (cons map items) specs)))
+             ((listp item)
+              (mapc collect item)))))
+    (mapc collect forms)
+    (list (nreverse specs) (nreverse fns))))
+
+(defmacro leaf-repeat-map (map items)
+  "Define or update repeat keymap MAP from ITEMS for `repeat-mode'.
+ITEMS is a list of (KEY . CMD) pairs optionally interspersed with
+`:doc' STRING, `:continue', `:exit', and `:continue-only'."
+  (let ((rest items)
+        (mode :continue)
+        doc forms)
+    (while rest
+      (let ((el (pop rest)))
+        (cond
+         ((eq el :doc)
+          (setq doc (pop rest)))
+         ((memq el '(:continue :exit :continue-only))
+          (setq mode el))
+         ((leaf-key--binding-p el)
+          (let ((key (car el))
+                (cmd (cdr el)))
+            (push (if (atom cmd)
+                      `(leaf-key ,key #',cmd ',map)
+                    `(leaf-key ,key ,cmd ',map))
+                  forms)
+            (when (and cmd (symbolp cmd))
+              (cond
+               ((eq mode :continue)
+                (push `(put ',cmd 'repeat-map ',map) forms))
+               ((eq mode :continue-only)
+                (push `(leaf-repeat--add-continue ',cmd ',map) forms)))))))))
+    `(progn
+       ,(if doc
+            `(defvar ,map (make-sparse-keymap) ,doc)
+          `(defvar ,map (make-sparse-keymap)))
+       ,@(nreverse forms))))
 
 (defun leaf-key--binding-entries (&optional map)
   "Return the current rows for `leaf-key-list-mode'.
