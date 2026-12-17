@@ -948,7 +948,76 @@ Example:
        (eval-after-load 'leaf-browser
          '(progn
             (require 'leaf-browser)
-            (leaf-browser-init)))))))
+            (leaf-browser-init)))))
+
+    ;; :any / :or waits for either feature
+    ((leaf my-py
+       :after (:any python python-ts-mode)
+       :config (my-py-init))
+     (prog1 'my-py
+       (eval-after-load 'python
+         '(progn
+            (my-py-init)))
+       (eval-after-load 'python-ts-mode
+         '(progn
+            (my-py-init)))))
+
+    ((leaf my-py
+       :after (:or python python-ts-mode)
+       :config (my-py-init))
+     (prog1 'my-py
+       (eval-after-load 'python
+         '(progn
+            (my-py-init)))
+       (eval-after-load 'python-ts-mode
+         '(progn
+            (my-py-init)))))
+
+    ;; combine AND and :any
+    ((leaf my-py
+       :after core (:any python python-ts-mode)
+       :config (my-py-init))
+     (prog1 'my-py
+       (eval-after-load 'python
+         '(eval-after-load 'core
+            '(progn
+               (my-py-init))))
+       (eval-after-load 'python-ts-mode
+         '(eval-after-load 'core
+            '(progn
+               (my-py-init))))))
+
+    ;; nested :any with :all / :and
+    ((leaf foo
+       :after (:any a (:all b c))
+       :config (foo-init))
+     (prog1 'foo
+       (eval-after-load 'a
+         '(progn
+            (foo-init)))
+       (eval-after-load 'c
+         '(eval-after-load 'b
+            '(progn
+               (foo-init))))))
+
+    ((leaf foo
+       :after (:any a (:and b c))
+       :config (foo-init))
+     (prog1 'foo
+       (eval-after-load 'a
+         '(progn
+            (foo-init)))
+       (eval-after-load 'c
+         '(eval-after-load 'b
+            '(progn
+               (foo-init))))))
+
+    ;; :after nil does not drop body
+    ((leaf foo
+       :after nil
+       :config (foo-init))
+     (prog1 'foo
+       (foo-init)))))
 
 (cort-deftest-with-macroexpand leaf/custom
   '(

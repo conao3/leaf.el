@@ -100,9 +100,10 @@ Same as `list' but this macro does not evaluate any arguments."
    :package           `(,@(mapcar (lambda (elm) `(leaf-handler-package ,leaf--name ,(car elm) ,(cdr elm))) leaf--value) ,@leaf--body)
    :vc                `(,@(mapcar (lambda (elm) `(leaf-handler-vc ,leaf--name ,elm)) leaf--value) ,@leaf--body)
 
-   :after             (when leaf--body (let ((ret `(progn ,@leaf--body)))
-                                         (dolist (elm leaf--value) (setq ret `(eval-after-load ',elm ',ret)))
-                                         `(,ret)))
+   :after             (when leaf--body
+                        (if leaf--value
+                            (leaf--expand-after leaf--value (list `(progn ,@leaf--body)))
+                          leaf--body))
 
    :commands          (progn (leaf-register-autoload leaf--value leaf--name) `(,@leaf--body))
 
@@ -202,20 +203,17 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
            nil
          (delete-dups (delq nil (leaf-subst t leaf--name ret))))))
 
-    ((memq leaf--key '(:load-path :load-path* :commands :after :defvar))
+    ((memq leaf--key '(:load-path :load-path* :commands :defvar))
      ;; Accept: 't, 'nil, symbol and list of these (and nested)
      ;; Return: symbol list.
      ;; Note  : 'nil is just ignored
      ;;         remove duplicate element
-     (mapcar (lambda (elm)
-               (cond
-                ((memq leaf--key '(:after))
-                 (if (eq elm t)
-                     leaf--name
-                   elm))
-                (t
-                 elm)))
-             (delete-dups (delq nil (leaf-flatten leaf--value)))))
+     (delete-dups (delq nil (leaf-flatten leaf--value))))
+
+    ((memq leaf--key '(:after))
+     ;; Accept: 't, 'nil, symbol, list, and (:any/:or/:all/:and ...)
+     ;; Return: normalized feature list preserving (:any ...) and (:all ...)
+     (leaf--normalize-after leaf--value leaf--name))
 
     ((memq leaf--key (list
                       :package
@@ -358,21 +356,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
   '(((memq leaf--key '(:package))
      (if (not (equal '(nil) (car leaf--value))) leaf--value nil))
     ((memq leaf--key '(:after))
-     (delq nil
-           (mapcar
-            (lambda (elm)
-              (cond
-               ((null elm)
-                (prog1 nil
-                  (leaf-error "Error occurs in leaf block: %s" leaf--name)
-                  (leaf-error "Attempt wait constant: nil;  Please check your specification")))
-               ((keywordp elm)
-                (prog1 nil
-                  (leaf-error "Error occurs in leaf block: %s" leaf--name)
-                  (leaf-error "Attempt wait constant keyword: %s;  Please check your specification" elm)))
-               (t
-                elm)))
-            leaf--value)))
+     (leaf--verify-after leaf--value leaf--name))
     ((memq leaf--key (list
                       :hook :defun
                       :pl-setq :pl-pre-setq :pl-setq-default :pl-custom
@@ -1190,6 +1174,64 @@ With a prefix argument, prompt for a MAP to show only its bindings."
 
 
 ;;;; Handler
+
+(defun leaf--normalize-after (forms name)
+  "Normalize `:after' FORMS for leaf block NAME.
+Flattens plain lists as AND while preserving `(:any ...)' / `(:or ...)'
+and `(:all ...)' / `(:and ...)' expressions."
+  (let (res)
+    (dolist (elm forms)
+      (cond
+       ((null elm) nil)
+       ((eq elm t)
+        (push name res))
+       ((and (consp elm) (memq (car elm) '(:any :or :all :and)))
+        (let* ((op (if (memq (car elm) '(:any :or)) :any :all))
+               (children (leaf--normalize-after (cdr elm) name)))
+          (when children
+            (push (cons op children) res))))
+       ((listp elm)
+        (dolist (sub (leaf--normalize-after elm name))
+          (push sub res)))
+       (t
+        (push elm res))))
+    (delete-dups (nreverse res))))
+
+(defun leaf--verify-after (forms name)
+  "Verify normalized `:after' FORMS for leaf block NAME."
+  (delq nil
+        (mapcar
+         (lambda (elm)
+           (cond
+            ((null elm)
+             (prog1 nil
+               (leaf-error "Error occurs in leaf block: %s" name)
+               (leaf-error "Attempt wait constant: nil;  Please check your specification")))
+            ((and (consp elm) (memq (car elm) '(:any :all)))
+             (let ((children (leaf--verify-after (cdr elm) name)))
+               (when children (cons (car elm) children))))
+            ((keywordp elm)
+             (prog1 nil
+               (leaf-error "Error occurs in leaf block: %s" name)
+               (leaf-error "Attempt wait constant keyword: %s;  Please check your specification" elm)))
+            (t
+             elm)))
+         forms)))
+
+(defun leaf--expand-after (nodes forms)
+  "Wrap FORMS with `eval-after-load' according to normalized `:after' NODES."
+  (let ((acc forms))
+    (dolist (node nodes acc)
+      (cond
+       ((and (consp node) (eq (car node) :all))
+        (setq acc (leaf--expand-after (cdr node) acc)))
+       ((and (consp node) (eq (car node) :any))
+        (setq acc (mapcan (lambda (branch)
+                            (leaf--expand-after (list branch) acc))
+                          (cdr node))))
+       (t
+        (setq acc (list `(eval-after-load ',node
+                           ',(if (cdr acc) `(progn ,@acc) (car acc))))))))))
 
 (defun leaf-register-autoload (fn pkg)
   "Registor FN as autoload for PKG.
