@@ -2676,6 +2676,7 @@ Example:
 
 (when (version<= "24.3" emacs-version)
   (require 'cl-lib)
+  (require 'package)
   (cort-deftest-with-equal leaf/handler-package-pin-runtime
     '(((let ((package-pinned-packages nil)
              (package-selected-packages nil)
