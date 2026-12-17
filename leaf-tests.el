@@ -1832,6 +1832,40 @@ Example:
        (unless (fboundp 'gnuplot-mode) (autoload #'gnuplot-mode "gnuplot" nil t))
        (add-to-list 'auto-mode-alist '("\\.gp$" . gnuplot-mode))))))
 
+(cort-deftest-with-macroexpand leaf/mode-remap
+  '(
+    ;; symbol shorthand remaps to (leaf-mode-sym leaf--name)
+    ((leaf python-ts-mode
+       :mode-remap python-mode
+       :config (python-ts-setup))
+     (prog1 'python-ts-mode
+       (unless (fboundp 'python-ts-mode) (autoload #'python-ts-mode "python-ts-mode" nil t))
+       (add-to-list 'major-mode-remap-alist '(python-mode . python-ts-mode))
+       (eval-after-load 'python-ts-mode
+         '(progn
+            (python-ts-setup)))))
+
+    ;; dotted pairs and distribution
+    ((leaf treesit
+       :mode-remap
+       ((python-mode . python-ts-mode)
+        ((js-mode js2-mode) . js-ts-mode)))
+     (prog1 'treesit
+       (unless (fboundp 'python-ts-mode) (autoload #'python-ts-mode "treesit" nil t))
+       (unless (fboundp 'js-ts-mode) (autoload #'js-ts-mode "treesit" nil t))
+       (add-to-list 'major-mode-remap-alist '(python-mode . python-ts-mode))
+       (add-to-list 'major-mode-remap-alist '(js-mode . js-ts-mode))
+       (add-to-list 'major-mode-remap-alist '(js2-mode . js-ts-mode))))))
+
+(defvar major-mode-remap-alist)
+
+(cort-deftest-with-equal leaf/mode-remap-runtime
+  '(((let ((major-mode-remap-alist nil))
+       (leaf python-ts-mode
+         :mode-remap (python-mode . python-ts-mode))
+       major-mode-remap-alist)
+     '((python-mode . python-ts-mode)))))
+
 (cort-deftest-with-macroexpand leaf/interpreter
   '(
     ;; same as :mode

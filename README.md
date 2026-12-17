@@ -97,7 +97,7 @@ Currently, `leaf.el` and `leaf-keywords.el` has below rich keywords.
 ;;    :after
 ;;    :commands :autoload
 ;;    :bind :bind* :bind-keymap :bind-keymap* :repeat-map
-;;    :mode :interpreter :magic :magic-fallback
+;;    :mode :mode-remap :interpreter :magic :magic-fallback
 ;;    :hook
 ;;    :advice :advice-remove
 ;;    :init
@@ -1210,6 +1210,13 @@ Note that, *unlike :setq*, it always requires a list of cons cell.
 ## :mode, :interpreter keywords
 
 `:mode` keyword define `auto-mode-alist`. Specifies the major-mode to enable by file extension.
+
+`:mode-remap` keyword adds entries to `major-mode-remap-alist` (Emacs 29+, e.g. for tree-sitter modes).
+
+```emacs-lisp
+(leaf python-ts-mode
+  :mode-remap python-mode)
+```
 
 `:interpreter` keyword define `interpreter-mode-alist`. Specifies the major-mode to enable by file shebang.
 

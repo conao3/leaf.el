@@ -136,6 +136,9 @@ Same as `list' but this macro does not evaluate any arguments."
    :mode              (progn
                         (leaf-register-autoload (mapcar #'cdr leaf--value) leaf--name)
                         `(,@(mapcar (lambda (elm) `(add-to-list 'auto-mode-alist '(,(car elm) . ,(cdr elm)))) leaf--value) ,@leaf--body))
+   :mode-remap        (progn
+                        (leaf-register-autoload (mapcar #'cdr leaf--value) leaf--name)
+                        `(,@(mapcar (lambda (elm) `(add-to-list 'major-mode-remap-alist '(,(car elm) . ,(cdr elm)))) leaf--value) ,@leaf--body))
    :interpreter       (progn
                         (leaf-register-autoload (mapcar #'cdr leaf--value) leaf--name)
                         `(,@(mapcar (lambda (elm) `(add-to-list 'interpreter-mode-alist '(,(car elm) . ,(cdr elm)))) leaf--value) ,@leaf--body))
@@ -229,7 +232,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
     ((memq leaf--key (list
                       :package
                       :global-minor-mode
-                      :hook :mode :interpreter :magic :magic-fallback
+                      :hook :mode :mode-remap :interpreter :magic :magic-fallback
                       :defun
                       :pl-setq :pl-pre-setq :pl-setq-default :pl-custom
                       :auth-custom :auth-pre-setq :auth-setq :auth-setq-default
@@ -246,7 +249,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
                  (if (equal '(t) elm) `(,leaf--name . nil) `(,@elm . nil)))
                 ((memq leaf--key '(:global-minor-mode))
                  `(,(leaf-mode-sym (if (equal '(t) elm) leaf--name (car elm))) . ,leaf--name))
-                ((memq leaf--key '(:hook :mode :interpreter :magic :magic-fallback))
+                ((memq leaf--key '(:hook :mode :mode-remap :interpreter :magic :magic-fallback))
                  `(,@elm . ,(leaf-mode-sym leaf--name)))
                 ((memq leaf--key '(:defun))
                  `(,@elm . ,leaf--name))
@@ -369,7 +372,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
     ((memq leaf--key '(:after))
      (leaf--verify-after leaf--value leaf--name))
     ((memq leaf--key (list
-                      :hook :defun
+                      :hook :mode-remap :defun
                       :pl-setq :pl-pre-setq :pl-setq-default :pl-custom
                       :auth-custom :auth-pre-setq :auth-setq :auth-setq-default
                       :setq :pre-setq :setq-default :custom :setopt :custom-face))
@@ -424,7 +427,7 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
 
 (defcustom leaf-defer-keywords (list
                                 :bind :bind* :repeat-map
-                                :mode :interpreter :magic :magic-fallback
+                                :mode :mode-remap :interpreter :magic :magic-fallback
                                 :hook :commands :autoload)
   "The specified keyword is interpreted as a defer keyword.
 `leaf' blocks containing the keywords are interpreted as lazy loadable.
