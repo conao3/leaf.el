@@ -38,11 +38,12 @@ jobs:
       - name: Install package-lint and run lint
         run: |
           emacs -Q --batch --eval '
-            (require '\''package)
-            (add-to-list '\''package-archives '\''("melpa" . "https://melpa.org/packages/") t)
-            (package-initialize)
-            (package-refresh-contents)
-            (package-install '\''package-lint)'
+            (progn
+              (require (quote package))
+              (add-to-list (quote package-archives) (quote ("melpa" . "https://melpa.org/packages/")) t)
+              (package-initialize)
+              (package-refresh-contents)
+              (package-install (quote package-lint)))'
           make lint
 
   leaf-keywords:
