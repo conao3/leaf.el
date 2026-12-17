@@ -1103,16 +1103,6 @@ FN also accept list of FN."
          (push target leaf--autoload))))
    (if (listp fn) fn `(,fn))))
 
-(defun leaf-register-bind-keymap-autoload (fn pkg)
-  "Registor FN as autoload for PKG.
-FN also accept list of FN."
-  (mapc
-   (lambda (elm)
-     (let ((target `(,(intern (format "leaf-key--bind-keymap--%s--%s" pkg elm)) . ,(symbol-name pkg))))
-       (when (and elm (symbolp elm) (not (member target leaf--autoload)))
-         (push target leaf--autoload))))
-   (if (listp fn) fn `(,fn))))
-
 (defmacro leaf-handler-leaf-protect (name &rest body)
   "Meta handler for :leaf-protect in NAME for BODY `leaf' block."
   (declare (indent 1))
