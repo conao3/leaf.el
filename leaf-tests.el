@@ -2525,11 +2525,61 @@ Example:
                             feature)
                         (apply original-require feature args)))))
            (funcall configure))
+         (define-key leaf-test-prefix-map "y" 'forward-char)
          (list load-count
                (lookup-key global-map [f6 ?x])
+               (lookup-key global-map [f6 ?y])
                (lookup-key leaf-key-override-global-map [f7 ?x])
                (mapcar (lambda (entry) (nth 2 entry)) leaf-key-bindlist)))
-       '(2 ignore ignore (leaf-test-prefix-map leaf-test-prefix-map))))))
+       '(2 ignore forward-char ignore (leaf-test-prefix-map leaf-test-prefix-map)))
+
+      ((let* ((leaf-expand-minimally t)
+              (leaf-test-mode-map (make-sparse-keymap))
+              (leaf-test-prefix-map (make-sparse-keymap))
+              (leaf-key-bindlist nil))
+         (define-key leaf-test-prefix-map "z" 'ignore)
+         (leaf-key-bind-keymap "a" leaf-test-prefix-map 'leaf-test-mode-map 'nil)
+         (leaf-key-bind-keymap "b" leaf-test-prefix-map 'leaf-test-mode-map nil)
+         (list (lookup-key leaf-test-mode-map "az")
+               (lookup-key leaf-test-mode-map "bz")
+               (mapcar (lambda (entry) (nth 2 entry)) leaf-key-bindlist)))
+       '(ignore ignore (leaf-test-prefix-map leaf-test-prefix-map))))))
+
+(cort-deftest-with-macroexpand leaf/leaf-key-bind-keymap
+  '(((leaf-key-bind-keymap "a" cccc 'map nil)
+     (progn
+       (leaf-key--bind "a" (symbol-value 'cccc) map 'map nil 'cccc)))
+
+    ((leaf-key-bind-keymap "a" cccc 'map 'nil)
+     (progn
+       (leaf-key--bind "a" (symbol-value 'cccc) map 'map nil 'cccc)))
+
+    ((leaf-key-bind-keymap "a" cccc 'map 'pkg)
+     (progn
+       (require 'pkg)
+       (leaf-key--bind "a" (symbol-value 'cccc) map 'map nil 'cccc)))
+
+    ((leaf-key-bind-keymap* "C-c p" project-prefix-map 'project)
+     (leaf-key-bind-keymap "C-c p" project-prefix-map 'leaf-key-override-global-map 'project))
+
+    ((leaf-keys ((some-map :package pkg ("key" . kmap))) nil 'bind-keymap nil)
+     (eval-after-load 'pkg
+       '(progn
+          (leaf-key-bind-keymap "key" kmap 'some-map nil))))
+
+    ((leaf-keys-bind-keymap
+      ((dired-mode-map :package dired ("r" . dired-filter-mark-map)))
+      nil 'dired-filter)
+     (leaf-keys
+      ((dired-mode-map :package dired ("r" . dired-filter-mark-map)))
+      nil 'bind-keymap 'dired-filter))
+
+    ((leaf-keys
+      ((dired-mode-map :package dired ("r" . dired-filter-mark-map)))
+      nil 'bind-keymap 'dired-filter)
+     (eval-after-load 'dired
+       '(progn
+          (leaf-key-bind-keymap "r" dired-filter-mark-map 'dired-mode-map 'dired-filter))))))
 
 ;; required `tabulated-list'
 ;; there are only tested running (leaf-key-describe-bindings) with no error

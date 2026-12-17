@@ -972,8 +972,7 @@ NOTE: BIND can also accept list of these."
                 (push `(,map :package ,(or `,pkg `,dryrun-name) ,@elmbinds) bds)
                 (when pkg
                   (dolist (elmpkg (if (atom pkg) `(,pkg) pkg))
-                    (unless bind-keymap
-                      (setq form `(eval-after-load ',elmpkg ',form)))))
+                    (setq form `(eval-after-load ',elmpkg ',form))))
                 (push form forms)))
              (t (mapcar recurfn bind)))))
     (funcall recurfn bind)
@@ -994,17 +993,18 @@ BIND must not contain :{{map}}."
 If PKG passed, require PKG before binding."
   (let ((key (eval key))
         (map-name (or (eval keymap) 'global-map))
+        (pkg-name (eval pkg))
         (named (and kmap (symbolp kmap))))
     `(progn
-       ,(when pkg `(require ,pkg))
+       ,@(when pkg-name `((require ',pkg-name)))
        (leaf-key--bind ,key ,(if named `(symbol-value ',kmap) kmap)
                        ,map-name ',map-name ,(leaf-this-file) ,(when named `',kmap)))))
 
 (defmacro leaf-key-bind-keymap* (key keymap &optional pkg)
-  "Similar to `leaf-keys-bind-keymap', but overrides any mode-specific bindings.
+  "Similar to `leaf-key-bind-keymap', but overrides any mode-specific bindings.
 Bind KEYMAP at KEY.
 If PKG passed, require PKG before binding."
-  `(leaf-keys-bind-keymap ,key ,keymap 'leaf-key-override-global-map ,pkg))
+  `(leaf-key-bind-keymap ,key ,keymap 'leaf-key-override-global-map ,pkg))
 
 (defmacro leaf-keys-bind-keymap (bind &optional dryrun-name pkg)
   "Bind multiple BIND for KEYMAP defined in PKG.
