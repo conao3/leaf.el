@@ -333,11 +333,10 @@ Sort by `leaf-sort-leaf--values-plist' in this order.")
        `(,val ,(delq nil (mapcar (lambda (elm) (when (symbolp elm) elm)) fns)))))
 
     ((memq leaf--key '(:vc))
-     (mapcar (lambda (elm)
-               (if (keywordp (car elm))
-                   `(,leaf--name ,elm)
-                 `(,(car elm) ,(cdr elm))))
-             leaf--value))
+     (if (null (car leaf--value))
+         nil
+       (delq nil (mapcar (lambda (elm) (leaf--normalize-vc-entry elm leaf--name))
+                         leaf--value))))
 
     (t
      leaf--value))
@@ -446,6 +445,12 @@ If non-nil, disabled keywords of `leaf-expand-minimally-suppress-keywords'."
   "Set the default pin with :package.
 \='nil is using package manager default."
   :type 'sexp
+  :group 'leaf)
+
+(defcustom leaf-vc-prefer-newest t
+  "If non-nil, `:vc' installs the newest commit when `:rev' is omitted.
+If nil, `:vc' defaults to `:last-release'."
+  :type 'boolean
   :group 'leaf)
 
 (defcustom leaf-use-authinfo nil
@@ -1165,19 +1170,91 @@ to that archive in `package-pinned-packages'."
                                    "  Error msg: %s")
                                  (error-message-string err)))))))))))
 
-(defmacro leaf-handler-vc (_name spec &optional _local-path)
+(defun leaf--normalize-vc-rev (rev)
+  "Normalize `:vc' revision REV for `package-vc-install'."
+  (cond
+   ((eq rev :newest) nil)
+   ((eq rev :last-release) :last-release)
+   ((null rev) (if leaf-vc-prefer-newest nil :last-release))
+   ((stringp rev) rev)
+   ((symbolp rev) (symbol-name rev))
+   (t rev)))
+
+(defun leaf--normalize-vc-plist (plist)
+  "Split `:vc' PLIST into (OPTS REV HAS-REV)."
+  (let ((rest plist)
+        opts rev has-rev)
+    (while rest
+      (let ((k (pop rest))
+            (v (pop rest)))
+        (cond
+         ((eq k :rev)
+          (setq has-rev t
+                rev (leaf--normalize-vc-rev v)))
+         ((eq k :vc-backend)
+          (setq opts (append opts (list k (if (stringp v) (intern v) v)))))
+         (t
+          (setq opts (append opts (list k v)))))))
+    (when (and (not has-rev) (not leaf-vc-prefer-newest))
+      (setq has-rev t
+            rev :last-release))
+    (list opts rev has-rev)))
+
+(defun leaf--normalize-vc-entry (elm name)
+  "Normalize a single `:vc' argument ELM for leaf block NAME."
+  (cond
+   ((null elm) nil)
+   ((eq elm t)
+    (if leaf-vc-prefer-newest (list name) (list name nil :last-release)))
+   ((symbolp elm)
+    (if leaf-vc-prefer-newest (list elm) (list elm nil :last-release)))
+   ((stringp elm)
+    (if leaf-vc-prefer-newest
+        (list name (list :url elm))
+      (list name (list :url elm) :last-release)))
+   ((and (consp elm) (keywordp (car elm)))
+    (let* ((parsed (leaf--normalize-vc-plist elm))
+           (opts (nth 0 parsed))
+           (rev (nth 1 parsed))
+           (has-rev (nth 2 parsed)))
+      (if has-rev (list name opts rev) (list name opts))))
+   ((and (consp elm) (symbolp (car elm)))
+    (let ((pkg (if (eq (car elm) t) name (car elm)))
+          (rest (cdr elm)))
+      (cond
+       ((or (stringp rest) (keywordp rest))
+        (list pkg nil (leaf--normalize-vc-rev rest)))
+       ((null rest)
+        (if leaf-vc-prefer-newest (list pkg) (list pkg nil :last-release)))
+       ((and (consp rest) (keywordp (car rest)))
+        (let* ((parsed (leaf--normalize-vc-plist rest))
+               (opts (nth 0 parsed))
+               (rev (nth 1 parsed))
+               (has-rev (nth 2 parsed)))
+          (if has-rev (list pkg opts rev) (list pkg opts))))
+       (t
+        (leaf-error "Keyword :vc received unrecognized argument: %s" elm)
+        nil))))
+   (t
+    (leaf-error "Keyword :vc received unrecognized argument: %s" elm)
+    nil)))
+
+(defmacro leaf-handler-vc (name spec &optional _local-path)
   "Handler for :vc SPEC for leaf block NAME.
-SPEC is a list of the form (PKG OPTIONS REVISION)"
+SPEC is a list of the form (PKG OPTIONS REVISION)."
   (declare (indent 1))
   (let ((pkg (nth 0 spec))
         (opts (nth 1 spec))
         (rev (nth 2 spec)))
-    `(progn
-       (leaf-safe-push ',pkg package-selected-packages 'no-dup)
-       (unless (package-installed-p ',pkg)
-         (package-vc-install
-          ',(if opts `(,pkg ,@opts) pkg)
-          ,rev)))))
+    (if (fboundp 'package-vc-install)
+        `(progn
+           (leaf-safe-push ',pkg package-selected-packages 'no-dup)
+           (unless (package-installed-p ',pkg)
+             (package-vc-install
+              ',(if opts `(,pkg ,@opts) pkg)
+              ,rev)))
+      `(display-warning 'leaf
+                        ,(format "In `%s' block, `:vc' requires Emacs 29.1 or later (`package-vc-install')." name)))))
 
 (defmacro leaf-handler-auth (name sym store)
   "Handler auth-* to set SYM of NAME from STORE."

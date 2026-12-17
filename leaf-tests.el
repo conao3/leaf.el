@@ -335,7 +335,96 @@ Example:
      (prog1 '*bbdb-custom*
        (leaf-handler-vc *bbdb-custom*
          (bbdb
-          (:url "https://git.savannah.nongnu.org/git/bbdb.git" :lisp-dir "lisp")))))))
+          (:url "https://git.savannah.nongnu.org/git/bbdb.git" :lisp-dir "lisp")))))
+
+    ;; `:rev' is extracted as the 3rd element (`:newest' -> nil, `:last-release' -> `:last-release', string -> string)
+    ((leaf bbdb
+       :vc (:url "https://git.savannah.nongnu.org/git/bbdb.git"
+            :lisp-dir "lisp"
+            :rev :newest))
+     (prog1 'bbdb
+       (leaf-handler-vc bbdb
+         (bbdb (:url "https://git.savannah.nongnu.org/git/bbdb.git" :lisp-dir "lisp") nil))))
+
+    ((leaf bbdb
+       :vc (:url "https://git.savannah.nongnu.org/git/bbdb.git"
+            :branch "main"
+            :vc-backend "Git"
+            :rev :last-release))
+     (prog1 'bbdb
+       (leaf-handler-vc bbdb
+         (bbdb (:url "https://git.savannah.nongnu.org/git/bbdb.git" :branch "main" :vc-backend Git) :last-release))))
+
+    ((leaf bbdb
+       :vc (:url "https://git.savannah.nongnu.org/git/bbdb.git"
+            :rev "v3.2"))
+     (prog1 'bbdb
+       (leaf-handler-vc bbdb
+         (bbdb (:url "https://git.savannah.nongnu.org/git/bbdb.git") "v3.2"))))
+
+    ;; URL string shorthand
+    ((leaf foo
+       :vc "https://github.com/user/foo.git")
+     (prog1 'foo
+       (leaf-handler-vc foo
+         (foo (:url "https://github.com/user/foo.git")))))
+
+    ;; t, symbol, and dotted-pair revision syntax
+    ((leaf magit :vc t)
+     (prog1 'magit
+       (leaf-handler-vc magit (magit))))
+
+    ((leaf foo :vc bar)
+     (prog1 'foo
+       (leaf-handler-vc foo (bar))))
+
+    ((leaf magit :vc (t . "v4.1.0"))
+     (prog1 'magit
+       (leaf-handler-vc magit (magit nil "v4.1.0"))))
+
+    ((leaf foo :vc (bar . :last-release))
+     (prog1 'foo
+       (leaf-handler-vc foo (bar nil :last-release))))
+
+    ;; nil disables `:vc'
+    ((leaf foo :vc nil)
+     (prog1 'foo))))
+
+(cort-deftest-with-macroexpand-let leaf/vc-prefer-last-release
+    ((leaf-vc-prefer-newest nil))
+  '(((leaf bbdb
+       :vc (:url "https://git.savannah.nongnu.org/git/bbdb.git"))
+     (prog1 'bbdb
+       (leaf-handler-vc bbdb
+         (bbdb (:url "https://git.savannah.nongnu.org/git/bbdb.git") :last-release))))
+
+    ((leaf magit :vc t)
+     (prog1 'magit
+       (leaf-handler-vc magit (magit nil :last-release))))
+
+    ((leaf bbdb
+       :vc (:url "https://git.savannah.nongnu.org/git/bbdb.git"
+            :rev :newest))
+     (prog1 'bbdb
+       (leaf-handler-vc bbdb
+         (bbdb (:url "https://git.savannah.nongnu.org/git/bbdb.git") nil))))))
+
+(if (fboundp 'package-vc-install)
+    (cort-deftest-with-macroexpand leaf/handler-vc
+      '(((leaf-handler-vc bbdb (bbdb (:url "https://example.com/bbdb.git") :last-release))
+         (progn
+           (leaf-safe-push 'bbdb package-selected-packages 'no-dup)
+           (unless (package-installed-p 'bbdb)
+             (package-vc-install '(bbdb :url "https://example.com/bbdb.git") :last-release))))
+
+        ((leaf-handler-vc magit (magit nil "v4.1.0"))
+         (progn
+           (leaf-safe-push 'magit package-selected-packages 'no-dup)
+           (unless (package-installed-p 'magit)
+             (package-vc-install 'magit "v4.1.0"))))))
+  (cort-deftest-with-macroexpand leaf/handler-vc
+    '(((leaf-handler-vc bbdb (bbdb (:url "https://example.com/bbdb.git") :last-release))
+       (display-warning 'leaf "In `bbdb' block, `:vc' requires Emacs 29.1 or later (`package-vc-install').")))))
 
 (cort-deftest-with-macroexpand leaf/doc
   '(
