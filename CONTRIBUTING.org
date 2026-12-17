@@ -41,14 +41,17 @@ your changes?  Do you attend a school which might make such a claim?]
 #+end_example
 
 ** Testing leaf.el
-~leaf.el~ has a lot of testcase and *every commit* pass them.
-And you also solve all warnings of byte-compiler except backquote issue.
+~leaf.el~ has a comprehensive test suite and *every commit* must pass it
+with zero byte-compile warnings.
 
-Run ~make check~ for the current Emacs and ~make test~ for the local Docker
-matrix. With ~package-lint~ installed for the Emacs used by Make, run
-~make lint~ to check package conventions and documentation. If your package
-is outside the default package directory, pass its load path and dependencies
-using ~LINT_FLAGS~.
+Run ~make check~ (or ~EMACS=/path/to/emacs make check~) locally to byte-compile
+~leaf.el~ and run ~leaf-tests.el~. With ~package-lint~ installed, run
+~make lint~ to verify package conventions and ~checkdoc~. If ~package-lint~ is
+outside the default package directory, pass its load path using ~LINT_FLAGS~.
+
+GitHub Actions CI tests across the latest minor release of every supported
+Emacs major version (24.5 through 31.1 plus snapshot), runs ~make lint~, and
+verifies compatibility against ~leaf-keywords.el~.
 
 #+begin_src bash
   # fork leaf.el on GitHub.
@@ -59,51 +62,14 @@ using ~LINT_FLAGS~.
   # install git-hook in /your/working/dir/leaf.el/.git
   make
 
-  # Change leaf.el code and commit.
+  # Change leaf.el code, run tests, and commit.
+  make check
   git add .
-  git commit      # Run test before commit automatically.
-  :               # If fail testcase, the commit is refused.
+  git commit      # Runs `make check' automatically before commit.
 
-  # push your repository and create pull-request.
+  # push your repository and create a pull request.
   git push origin master
 #+end_src
-
-If you get output like this, my request will be satisfied.
-#+begin_src bash
-  git commit
-      docker run -itd --name B06273B-emacs-test--ubuntu-min-23.4 conao3/emacs:ubuntu-min-23.4 /bin/sh > /dev/null
-      docker run -itd --name B06273B-emacs-test--ubuntu-min-24.1 conao3/emacs:ubuntu-min-24.1 /bin/sh > /dev/null
-      docker run -itd --name B06273B-emacs-test--ubuntu-min-24.5 conao3/emacs:ubuntu-min-24.5 /bin/sh > /dev/null
-      docker run -itd --name B06273B-emacs-test--ubuntu-min-25.1 conao3/emacs:ubuntu-min-25.1 /bin/sh > /dev/null
-      docker run -itd --name B06273B-emacs-test--alpine-min-25.3 conao3/emacs:alpine-min-25.3 /bin/sh > /dev/null
-      docker run -itd --name B06273B-emacs-test--alpine-min-26.1 conao3/emacs:alpine-min-26.1 /bin/sh > /dev/null
-      docker run -itd --name B06273B-emacs-test--alpine-min-26.2 conao3/emacs:alpine-min-26.2 /bin/sh > /dev/null
-      Loading /test/cort-test.el (source)...
-
-      In toplevel form:
-      leaf.el:413:1:Warning: !! The file uses old-style backquotes !!
-      This functionality has been obsolete for more than 10 years already
-      and will be removed soon.  See (elisp)Backquote in the manual.
-      Wrote /test/leaf.elc
-      Wrote /test/leaf.elc
-      Wrote /test/leaf.elc
-      Loading /test/cort-test.el (source)...
-      Loading /test/cort-test.el (source)...
-      Loading /test/cort-test.el (source)...
-      Loading /test/cort-test.el (source)...
-      Loading /test/cort-test.el (source)...
-      Loading /test/cort-test.el (source)...
-
-      ===== Run 215 Tests, 215 Expected,  0 Failed,  0 Errored on Emacs-23.4.1 =====
-      ===== Run 220 Tests, 220 Expected,  0 Failed,  0 Errored on Emacs-24.1.1 =====
-      ===== Run 220 Tests, 220 Expected,  0 Failed,  0 Errored on Emacs-24.5.1 =====
-      ===== Run 220 Tests, 220 Expected,  0 Failed,  0 Errored on Emacs-25.1.1 =====
-      ===== Run 220 Tests, 220 Expected,  0 Failed,  0 Errored on Emacs-25.3.1 =====
-      ===== Run 220 Tests, 220 Expected,  0 Failed,  0 Errored on Emacs-26.1 =====
-      ===== Run 220 Tests, 220 Expected,  0 Failed,  0 Errored on Emacs-26.2 =====
-#+end_src
-
-You also use ~make check~ to show all test log and ~make allcheck~ to show all test log of all Emacs.
 
 ** Add testcase
 You solve some issue or you add some new keywords,
