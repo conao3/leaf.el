@@ -95,8 +95,8 @@ Currently, `leaf.el` and `leaf-keywords.el` has below rich keywords.
 ;;    :emacs< :emacs<= :emacs= :emacs> :emacs>=
 ;;    :ensure :package :vc :feather :straight :el-get
 ;;    :after
-;;    :commands
-;;    :bind :bind*
+;;    :commands :autoload
+;;    :bind :bind* :bind-keymap :bind-keymap* :repeat-map
 ;;    :mode :interpreter :magic :magic-fallback
 ;;    :hook
 ;;    :advice :advice-remove
@@ -439,7 +439,9 @@ Use `(t . ARCHIVE)` (or `(PKG . ARCHIVE)`) to pin a package to a specific archiv
 
 ## :vc keyword
 
-`:vc` provide `package-vc-install` frontend.
+`:vc` provides a `package-vc-install` frontend (Emacs 29.1+).
+It accepts a plist (`:url`, `:rev`, `:branch`, `:lisp-dir`, `:main-file`, `:vc-backend`, `:doc`, `:shell-command`, `:make`, `:ignored-files`), a URL string, `t`, a package symbol, `(pkg . rev)`, or `nil` to disable.
+`:rev` accepts `:newest`, `:last-release`, or a revision string (set `leaf-vc-prefer-newest` to `nil` to default omitted `:rev` to `:last-release`).
 
 ```emacs-lisp
 (cort-deftest-with-macroexpand leaf/vc
@@ -564,9 +566,15 @@ You don't need to put `progn` because `leaf` can receive multiple S-expressions,
 
 
 
-## :commands keyword
+## :commands, :autoload keywords
 
-`commands` keyword configures `autoload` for its leaf-block name.
+`:commands` configures interactive `autoload` entries (`interactive = t`) for the leaf block name. Use `:autoload` for non-interactive helper functions that should be autoloaded without appearing in `M-x`.
+
+```emacs-lisp
+(leaf my-pkg
+  :commands my-pkg-command
+  :autoload my-pkg-helper-fn)
+```
 
 ```emacs-lisp
 (cort-deftest-with-macroexpand leaf/commands
@@ -611,9 +619,14 @@ You don't need to put `progn` because `leaf` can receive multiple S-expressions,
 
 ## :after keyword
 
-`:after` keyword configure loading order.
+`:after` keyword configures loading order.
+It supports flat AND lists as well as nested `(:any ...)` / `(:or ...)` and `(:all ...)` / `(:and ...)` expressions.
 
-**Currently it does not support :or in :after like use-package.**
+```emacs-lisp
+(leaf my-py
+  :after (:any python python-ts-mode)
+  :config (my-py-init))
+```
 
 ```emacs-lisp
 (cort-deftest-with-macroexpand leaf/after
@@ -907,6 +920,22 @@ just as with `:bind*`.
 Run `M-x leaf-key-describe-bindings` to inspect all Leaf bindings, including
 prefix bindings. Use `C-u M-x leaf-key-describe-bindings` to show only one
 keymap. Press `g` in the bindings buffer to refresh the current view.
+
+## :repeat-map keyword
+
+Use `:repeat-map` to declare keymaps for Emacs `repeat-mode` (Emacs 28+), supporting `:doc`, `:continue` (default), `:exit`, and `:continue-only` (`repeat-continue` property in Emacs 31+).
+
+```emacs-lisp
+(leaf winner
+  :repeat-map
+  (winner-repeat-map
+   ("u" . winner-undo)
+   ("r" . winner-redo)
+   :exit
+   ("q" . ignore)
+   :continue-only
+   ("l" . recenter-top-bottom)))
+```
 
 # Configure variables keywords
 
