@@ -102,7 +102,7 @@ Currently, `leaf.el` and `leaf-keywords.el` has below rich keywords.
 ;;    :advice :advice-remove
 ;;    :init
 ;;    :pre-setq :pl-pre-setq :auth-pre-setq
-;;    :custom :custom* :pl-custom :auth-custom :custom-face
+;;    :custom :custom* :setopt :pl-custom :auth-custom :custom-face
 ;;    :require
 ;;    :hydra :transient :combo :combo*
 ;;    :smartrep :smartrep* :chord :chord*
@@ -144,7 +144,8 @@ Package to be developed
   (leaf leaf-keywords
     :ensure t
     :init
-    ;; optional packages if you want to use :hydra, :el-get, :blackout,,,
+    ;; optional packages required only for extra keywords provided by leaf-keywords.el
+    ;; (remove any whose keyword you do not plan to use, e.g. :hydra, :el-get, :blackout)
     (leaf hydra :ensure t)
     (leaf el-get :ensure t)
     (leaf blackout :ensure t)
@@ -367,6 +368,13 @@ Since the priority is lower than that of the conditional branch keyword describe
 Because [leaf-keywords.el](https://github.com/conao3/leaf-keywords.el) has `:el-get` keyword, `:package` provide `package.el` frontend.
 
 Since `:ensure` is to use `package.el` by default, `:ensure` and `:package` produce the same result.
+
+Use `(t . ARCHIVE)` (or `(PKG . ARCHIVE)`) to pin a package to a specific archive in `package-pinned-packages`, or set `leaf-options-ensure-default-pin` for a default archive.
+
+```emacs-lisp
+(leaf hoge
+  :ensure (t . melpa-stable))
+```
 
 ```emacs-lisp
 (cort-deftest-with-macroexpand leaf/ensure
@@ -680,9 +688,9 @@ You don't need to put `progn` because `leaf` can receive multiple S-expressions,
 
 When defined globally, key bindings and their corresponding functions are specified in dotted pairs.
 
-To set it to a specific map, **place the map name as a keyword or symbol** at the top of the list.
+To set it to a specific map, **place the map name as a keyword or symbol** at the top of the list (you can list multiple map names before `:package` to apply the same bindings to each map).
 
-If you omit `:package`, use leaf--name as `:package` to lazy load.
+If you omit `:package`, use leaf--name as `:package` to lazy load. Pass `:package nil` to bind immediately without `eval-after-load`.
 
 ```emacs-lisp
 (cort-deftest-with-macroexpand leaf/bind
@@ -914,6 +922,15 @@ You can of course set multiple variables and set the evaluation result of the S 
 
 Give `:custom-face` a quoted face spec, or use backquote to interpolate
 values when the Leaf form runs.
+
+On Emacs 29+, you can also use `:setopt` with the same dot-pair syntax to
+expand to `setopt` (falling back to `customize-set-variable` on older Emacs).
+
+```emacs-lisp
+(leaf foo-package
+  :setopt ((foo-package-to-enable . t)
+           ((to-disable1 to-disable2) . nil)))
+```
 
 ```emacs-lisp
 (let ((weight 'bold))

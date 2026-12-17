@@ -115,7 +115,7 @@ Currently, ~leaf.el~ and ~leaf-keywords.el~ has below rich keywords.
   ;;    :advice :advice-remove
   ;;    :init
   ;;    :pre-setq :pl-pre-setq :auth-pre-setq
-  ;;    :custom :custom* :pl-custom :auth-custom :custom-face
+  ;;    :custom :custom* :setopt :pl-custom :auth-custom :custom-face
   ;;    :require
   ;;    :hydra :transient :combo :combo*
   ;;    :smartrep :smartrep* :chord :chord*
@@ -157,7 +157,8 @@ Package to be developed
     (leaf leaf-keywords
       :ensure t
       :init
-      ;; optional packages if you want to use :hydra, :el-get, :blackout,,,
+      ;; optional packages required only for extra keywords provided by leaf-keywords.el
+      ;; (remove any whose keyword you do not plan to use, e.g. :hydra, :el-get, :blackout)
       (leaf hydra :ensure t)
       (leaf el-get :ensure t)
       (leaf blackout :ensure t)
@@ -377,6 +378,15 @@ Because [[https://github.com/conao3/leaf-keywords.el][leaf-keywords.el]] has ~:e
 
 Since ~:ensure~ is to use ~package.el~ by default, ~:ensure~ and
 ~:package~ produce the same result.
+
+Use ~(t . ARCHIVE)~ (or ~(PKG . ARCHIVE)~) to pin a package to a specific
+archive in ~package-pinned-packages~, or set ~leaf-options-ensure-default-pin~
+for a default archive.
+
+#+begin_src emacs-lisp
+  (leaf hoge
+    :ensure (t . melpa-stable))
+#+end_src
 
 #+begin_src emacs-lisp
   (cort-deftest-with-macroexpand leaf/ensure
@@ -683,9 +693,11 @@ When defined globally, key bindings and their corresponding functions
 are specified in dotted pairs.
 
 To set it to a specific map, *place the map name as a keyword or
-symbol* at the top of the list.
+symbol* at the top of the list (you can list multiple map names before
+~:package~ to apply the same bindings to each map).
 
 If you omit ~:package~, use leaf--name as ~:package~ to lazy load.
+Pass ~:package nil~ to bind immediately without ~eval-after-load~.
 
 #+begin_src emacs-lisp
   (cort-deftest-with-macroexpand leaf/bind
@@ -936,6 +948,15 @@ of the S expression to a variable.
 
 Give ~:custom-face~ a quoted face spec, or use backquote to interpolate
 values when the Leaf form runs.
+
+On Emacs 29+, you can also use ~:setopt~ with the same dot-pair syntax to
+expand to ~setopt~ (falling back to ~customize-set-variable~ on older Emacs).
+
+#+begin_src emacs-lisp
+  (leaf foo-package
+    :setopt ((foo-package-to-enable . t)
+             ((to-disable1 to-disable2) . nil)))
+#+end_src
 
 #+begin_src emacs-lisp
 (let ((weight 'bold))
