@@ -2749,7 +2749,70 @@ Example:
        '(progn
           (leaf-key (vector 'key-chord 105 106) #'undo 'go-mode-map)
           (leaf-key "C-c C-n" #'go-run 'go-mode-map)
-          (leaf-key "C-c ." #'go-test-current-test 'go-mode-map))))))
+          (leaf-key "C-c ." #'go-test-current-test 'go-mode-map))))
+
+    ((leaf-keys ((evil-normal-state-map evil-visual-state-map
+                  :package evil
+                  ("<leader>f" . find-file))))
+     (progn
+       (eval-after-load 'evil
+         '(progn
+            (leaf-key "<leader>f" #'find-file 'evil-normal-state-map)))
+       (eval-after-load 'evil
+         '(progn
+            (leaf-key "<leader>f" #'find-file 'evil-visual-state-map)))))
+
+    ((leaf-keys ((:map1 :map2
+                  ("C-c a" . cmd-a)
+                  ("C-c b" . cmd-b))))
+     (progn
+       (progn
+         (leaf-key "C-c a" #'cmd-a 'map1)
+         (leaf-key "C-c b" #'cmd-b 'map1))
+       (progn
+         (leaf-key "C-c a" #'cmd-a 'map2)
+         (leaf-key "C-c b" #'cmd-b 'map2))))
+
+    ((leaf-keys ((some-map :package nil ("C-w" . bar))))
+     (progn
+       (leaf-key "C-w" #'bar 'some-map)))
+
+    ((leaf vertico
+       :bind
+       ((evil-normal-state-map evil-visual-state-map
+         :package evil
+         ("<leader>f" . find-file))))
+     (prog1 'vertico
+       (unless (fboundp 'find-file) (autoload #'find-file "vertico" nil t))
+       (leaf-keys
+        ((evil-normal-state-map :package evil ("<leader>f" . find-file))
+         (evil-visual-state-map :package evil ("<leader>f" . find-file))))))
+
+    ((leaf projectile
+       :bind-keymap
+       ((map-a map-b
+         :package pkg
+         ("C-c p" . projectile-command-map))))
+     (prog1 'projectile
+       (leaf-keys-bind-keymap
+        ((map-a :package pkg ("C-c p" . projectile-command-map))
+         (map-b :package pkg ("C-c p" . projectile-command-map)))
+        nil 'projectile)))))
+
+(cort-deftest-with-macroexpand-let leaf/leaf-keys-multi-keymap-defvar
+    ((leaf-expand-leaf-defvar t))
+  '(((leaf vertico
+       :bind
+       ((evil-normal-state-map evil-visual-state-map
+         :package evil
+         ("<leader>f" . find-file))))
+     (prog1 'vertico
+       (unless (fboundp 'find-file) (autoload #'find-file "vertico" nil t))
+       (defvar evil-normal-state-map)
+       (defvar evil-visual-state-map)
+       (leaf-keys
+        ((evil-normal-state-map :package evil ("<leader>f" . find-file))
+         (evil-visual-state-map :package evil ("<leader>f" . find-file))))))))
 
 (cort-deftest-with-equal leaf/leaf-keys-dryrun
   '(((leaf-keys ("C-M-i" . flyspell-correct-wrapper) flyspell)

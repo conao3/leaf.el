@@ -929,7 +929,7 @@ If BIND-KEYMAP-PKG is passed, require it before binding.
 
 OPTIONAL:
   BIND also accept below form.
-    (:{{map}} :package {{pkg}} (KEY . COMMAND) (KEY . COMMAND))
+    (:{{map}} [{{map2}} ...] :package {{pkg}} (KEY . COMMAND) (KEY . COMMAND))
   KEYMAP is keymap name.
   PKG is package name which define KEYMAP.
   (wrap `eval-after-load' PKG)
@@ -944,6 +944,7 @@ NOTE: BIND can also accept list of these."
     (setq recurfn
           (lambda (bind)
             (cond
+             ((null bind) nil)
              ((leaf-key--binding-p bind)
               (push (if bind-keymap
                         `(leaf-key-bind-keymap ,(car bind) ,(cdr bind) nil ,bind-keymap-pkg)
@@ -953,27 +954,33 @@ NOTE: BIND can also accept list of these."
                     forms)
               (push bind bds)
               (push (cdr bind) fns))
-             ((or (keywordp (car bind))
-                  (symbolp (car bind)))
-              (let* ((map (leaf-sym-from-keyword (car bind)))
-                     (pkg (leaf-plist-get :package (cdr bind)))
-                     (elmbind (if pkg (nthcdr 3 bind) (nthcdr 1 bind)))
-                     (elmbinds (if (leaf-key--binding-p (car elmbind)) elmbind (car elmbind)))
-                     (form `(progn
-                              ,@(mapcar
-                                 (lambda (elm)
-                                   (push (cdr elm) fns)
-                                   (if bind-keymap
-                                       `(leaf-key-bind-keymap ,(car elm) ,(cdr elm) ',map ,bind-keymap-pkg)
-                                     (if (atom (cdr elm))
-                                         `(leaf-key ,(car elm) #',(cdr elm) ',map)
-                                       `(leaf-key ,(car elm) ,(cdr elm) ',map))))
-                                 elmbinds))))
-                (push `(,map :package ,(or `,pkg `,dryrun-name) ,@elmbinds) bds)
-                (when pkg
-                  (dolist (elmpkg (if (atom pkg) `(,pkg) pkg))
-                    (setq form `(eval-after-load ',elmpkg ',form))))
-                (push form forms)))
+             ((and (car bind) (symbolp (car bind)))
+              (let ((rest bind)
+                    maps)
+                (while (and rest (car rest) (symbolp (car rest))
+                            (not (eq (car rest) :package)))
+                  (push (leaf-sym-from-keyword (pop rest)) maps))
+                (let* ((maps (nreverse maps))
+                       (has-pkg (eq (car rest) :package))
+                       (pkg (when has-pkg (cadr rest)))
+                       (elmbind (if has-pkg (cddr rest) rest))
+                       (elmbinds (if (leaf-key--binding-p (car elmbind)) elmbind (car elmbind))))
+                  (dolist (map maps)
+                    (let ((form `(progn
+                                   ,@(mapcar
+                                      (lambda (elm)
+                                        (push (cdr elm) fns)
+                                        (if bind-keymap
+                                            `(leaf-key-bind-keymap ,(car elm) ,(cdr elm) ',map ,bind-keymap-pkg)
+                                          (if (atom (cdr elm))
+                                              `(leaf-key ,(car elm) #',(cdr elm) ',map)
+                                            `(leaf-key ,(car elm) ,(cdr elm) ',map))))
+                                      elmbinds))))
+                      (push `(,map :package ,(if has-pkg pkg dryrun-name) ,@elmbinds) bds)
+                      (when pkg
+                        (dolist (elmpkg (if (atom pkg) `(,pkg) pkg))
+                          (setq form `(eval-after-load ',elmpkg ',form))))
+                      (push form forms))))))
              (t (mapcar recurfn bind)))))
     (funcall recurfn bind)
     (if dryrun-name
