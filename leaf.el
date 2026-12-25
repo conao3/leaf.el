@@ -880,7 +880,7 @@ If NO-DUP is non-nil, do not `push' if the element already exists."
   "List of bindings performed by `leaf-key'.
 Elements have the form (MAP KEY CMD ORIGINAL-CMD PATH)")
 
-(defun leaf-key--bind (key command map map-name path &optional binding-name)
+(defsubst leaf-key--bind (key command map map-name path &optional binding-name)
   "Bind KEY to COMMAND in MAP, recording MAP-NAME and source PATH.
 Use BINDING-NAME to display a named prefix keymap in the bindings list."
   (let* ((keyseq (if (vectorp key) key (read-kbd-macro key)))

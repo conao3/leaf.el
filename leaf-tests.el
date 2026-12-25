@@ -3130,6 +3130,27 @@ Example:
                (mapcar (lambda (entry) (nth 2 entry)) leaf-key-bindlist)))
        '(ignore ignore (leaf-test-prefix-map leaf-test-prefix-map))))))
 
+;; An init file compiled with leaf must run without loading leaf.
+(cort-deftest-with-equal leaf/leaf-key-compiled-without-runtime
+  '(((let ((global-map (make-sparse-keymap))
+           (leaf-key-bindlist nil)
+           (helper (symbol-function 'leaf-key--bind))
+           (configure (byte-compile
+                       '(lambda ()
+                          (leaf-key "<f5>" #'forward-char)
+                          (leaf-key "<f6>" (lambda () (interactive) 'inline))
+                          (leaf-key-bind-keymap "<f7>" help-map)))))
+       (unwind-protect
+           (progn
+             (fmakunbound 'leaf-key--bind)
+             (funcall configure))
+         (fset 'leaf-key--bind helper))
+       (list (lookup-key global-map [f5])
+             (funcall (lookup-key global-map [f6]))
+             (eq (lookup-key global-map [f7]) help-map)
+             (length leaf-key-bindlist)))
+     '(forward-char inline t 3))))
+
 (cort-deftest-with-macroexpand leaf/leaf-key-bind-keymap
   '(((leaf-key-bind-keymap "a" cccc 'map nil)
      (progn
