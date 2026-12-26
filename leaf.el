@@ -1062,7 +1062,7 @@ If DRYRUN-NAME is non-nil, return the binding forms and autoloads."
 
 ;;; leaf-repeat-map
 
-(defun leaf-repeat--add-continue (sym map)
+(defsubst leaf-repeat--add-continue (sym map)
   "Add MAP to SYM's `repeat-continue' property unless already enabled."
   (let ((cur (get sym 'repeat-continue)))
     (cond
@@ -1306,6 +1306,8 @@ to that archive in `package-pinned-packages'."
                (setq package-pinned-packages nil))
              (add-to-list 'package-pinned-packages '(,pkg . ,archive))))
        (leaf-safe-push ',pkg package-selected-packages 'no-dup)
+       ,@(when (featurep 'leaf-lock)
+           `((leaf-lock--prepare ',pkg :ensure ,archive)))
        (unless (package-installed-p ',pkg)
          ,@(when archive
              `((when (and (bound-and-true-p package-archive-contents)
@@ -1409,6 +1411,8 @@ SPEC is a list of the form (PKG OPTIONS REVISION)."
     (if (fboundp 'package-vc-install)
         `(progn
            (leaf-safe-push ',pkg package-selected-packages 'no-dup)
+           ,@(when (featurep 'leaf-lock)
+               `((leaf-lock--prepare ',pkg :vc ',opts)))
            (unless (package-installed-p ',pkg)
              (package-vc-install
               ',(if opts `(,pkg ,@opts) pkg)
@@ -1557,7 +1561,7 @@ EXAMPLE:
 (defun leaf-normalize-plist (plist &optional mergep evalp)
   "Given a pseudo-PLIST, return PLIST.
 If MERGEP is t, return well-formed PLIST.
-If EVALP is t, \=`eval\=' each element which have \=`quote\=' or \=`backquote\='.
+If EVALP is t, evaluate quoted and backquoted elements.
 
 EXAMPLE:
   (leaf-normalize-plist

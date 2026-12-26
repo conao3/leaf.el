@@ -18,6 +18,7 @@
   - [:require keyword](#require-keyword)
   - [:package, :ensure keywords](#package-ensure-keywords)
   - [:vc keyword](#vc-keyword)
+  - [Optional package locks](#optional-package-locks)
   - [:preface, :init, :config keywords](#preface-init-config-keywords)
   - [:defer-config keyword](#defer-config-keyword)
   - [:commands keyword](#commands-keyword)
@@ -464,6 +465,37 @@ It accepts a plist (`:url`, `:rev`, `:branch`, `:lisp-dir`, `:main-file`, `:vc-b
 ```
 
 
+
+## Optional package locks
+
+Load `leaf-lock` before expanding declarations. For a compiled init, use
+`eval-and-compile` so locking is available during compilation and startup.
+
+```emacs-lisp
+(eval-and-compile (require 'leaf-lock))
+(package-initialize)
+(when (file-exists-p leaf-lock-file)
+  (leaf-lock-load))
+
+(leaf dash :ensure t)
+(leaf magit :vc (:url "https://github.com/magit/magit.git" :lisp-dir "lisp"))
+```
+
+After evaluating your declarations, run `M-x leaf-lock-write` to save
+`leaf-lock.eld` under `user-emacs-directory`. The file contains one list
+of `(package :ensure "version")` and `(package :vc "full-git-sha")` entries
+sorted by package name. Only evaluated declarations are recorded, including
+`:package`. Each package needs an installed package descriptor. Archive
+locking requires Emacs 24.4 or newer and Git locking requires Emacs 29.1
+or newer and Git.
+
+With a lock loaded, missing packages use the exact archive version or Git
+commit. A locked commit overrides `:rev`. If a pin is absent, unavailable,
+or differs from the installed package, the declaration stops with a leaf
+diagnostic. Run `M-x leaf-lock-verify` to check all pins and declarations.
+It returns `t` or signals an error. All three functions accept an optional
+file path. To refresh pins, start a session without loading the lock, update
+the packages, evaluate the declarations and write the file again.
 
 ## :preface, :init, :config keywords
 
