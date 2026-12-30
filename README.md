@@ -4,11 +4,11 @@
 
 <p align="center"><a href="https://github.com/conao3/leaf.el/actions/workflows/test.yml"><img src="https://github.com/conao3/leaf.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/leaf.el"><img src="https://img.shields.io/static/v1?label=elispore&message=leaf.el&color=c96442" alt="Elispore"></a> <a href="https://github.com/conao3/leaf.el/releases"><img src="https://img.shields.io/github/v/tag/conao3/leaf.el" alt="Latest tag"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/leaf.el" alt="License: GPL-3.0"></a> <a href="leaf.el"><img src="https://img.shields.io/badge/Emacs-24.1%2B-7F5AB6" alt="Emacs 24.1+"></a> <a href="https://github.com/conao3/leaf.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/leaf.el?style=flat" alt="GitHub stars"></a></p>
 
-<p align="center"><a href="#quick-start">Quick Start</a> | <a href="#example">Example</a> | <a href="#keywords">Keywords</a> | <a href="#package-locks">Package Locks</a> | <a href="#customize">Customize</a> | <a href="#license">License</a></p>
+<p align="center"><a href="#quick-start">Quick Start</a> | <a href="#example">Example</a> | <a href="#keywords">Keywords</a> | <a href="#customize">Customize</a> | <a href="#license">License</a></p>
 
 <h1>leaf.el</h1>
 
-Growing Emacs `init.el` files accumulate scattered `setq`, `add-hook`, `define-key`, and `with-eval-after-load` forms that are hard to read, byte-compile cleanly, or extend. `leaf.el` is a declarative, macro-based package configuration system for Emacs 24.1+ with zero external dependencies, predictable `macroexpand-1` output, nestable package blocks, and optional package lockfiles.
+Growing Emacs `init.el` files accumulate scattered `setq`, `add-hook`, `define-key`, and `with-eval-after-load` forms that are hard to read, byte-compile cleanly, or extend. `leaf.el` is a declarative, macro-based package configuration system for Emacs 24.1+ with zero external dependencies, predictable `macroexpand-1` output, and nestable package blocks.
 
 ## Quick Start
 
@@ -66,7 +66,6 @@ Inspect what any `leaf` block generates at any time with `macroexpand-1`:
 - **Zero external dependencies**: Ships with built-in keybinding (`leaf-key`) and Emacs standard library integration; extra keywords for `straight`, `elpaca`, `hydra`, `blackout`, and more live in [leaf-keywords.el](https://github.com/conao3/leaf-keywords.el).
 - **Nestable blocks**: Group related packages and extensions inside parent `leaf` declarations.
 - **Byte-compiler friendly**: Built-in `:defun`, `:defvar`, `:autoload`, and `:commands` declarations keep compiled `init.el` warning-free.
-- **Optional package locks**: Pin archive versions and `:vc` Git commits with `leaf-lock`.
 
 ## Keywords
 
@@ -82,22 +81,6 @@ All built-in keywords and their `macroexpand-1` test examples are documented in 
 | Misc & System | `:global-minor-mode`, `:advice`, `:advice-remove`, `:pl-*`, `:leaf-protect`, `:leaf-defer`, `:leaf-autoload`, `:leaf-defun`, `:leaf-defvar` |
 
 Run `(leaf-available-keywords)` in Emacs to list all active keywords in evaluation order.
-
-## Package Locks
-
-Load `leaf-lock` before expanding declarations to pin `:ensure`/`:package` archive versions (Emacs 24.4+) and `:vc` Git commits (Emacs 29.1+):
-
-```emacs-lisp
-(eval-and-compile (require 'leaf-lock))
-(package-initialize)
-(when (file-exists-p leaf-lock-file)
-  (leaf-lock-load))
-
-(leaf dash :ensure t)
-(leaf magit :vc (:url "https://github.com/magit/magit.git" :lisp-dir "lisp"))
-```
-
-Run `M-x leaf-lock-write` to generate `leaf-lock.eld` and `M-x leaf-lock-verify` to check all pins against installed packages. See [docs/keywords.md#optional-package-locks](docs/keywords.md#optional-package-locks) for details.
 
 ## Customize
 

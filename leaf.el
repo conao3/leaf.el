@@ -1306,8 +1306,6 @@ to that archive in `package-pinned-packages'."
                (setq package-pinned-packages nil))
              (add-to-list 'package-pinned-packages '(,pkg . ,archive))))
        (leaf-safe-push ',pkg package-selected-packages 'no-dup)
-       ,@(when (featurep 'leaf-lock)
-           `((leaf-lock--prepare ',pkg :ensure ,archive)))
        (unless (package-installed-p ',pkg)
          ,@(when archive
              `((when (and (bound-and-true-p package-archive-contents)
@@ -1411,8 +1409,6 @@ SPEC is a list of the form (PKG OPTIONS REVISION)."
     (if (fboundp 'package-vc-install)
         `(progn
            (leaf-safe-push ',pkg package-selected-packages 'no-dup)
-           ,@(when (featurep 'leaf-lock)
-               `((leaf-lock--prepare ',pkg :vc ',opts)))
            (unless (package-installed-p ',pkg)
              (package-vc-install
               ',(if opts `(,pkg ,@opts) pkg)

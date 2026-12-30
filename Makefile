@@ -6,7 +6,7 @@ BATCH        := $(EMACS) -Q --batch -L $(TOP)
 LINT_FLAGS   ?= --eval '(package-initialize)'
 
 TESTFILE     := leaf-tests.el
-ELS          := leaf.el leaf-lock.el
+ELS          := leaf.el
 
 .PHONY: all git-hook build lint check test info clean-soft clean
 
@@ -25,7 +25,6 @@ lint:
 
 check: build
 	$(BATCH) -l $(TESTFILE) -f cort-test-run
-	$(BATCH) -l leaf-lock-tests.el -f ert-run-tests-batch-and-exit
 
 test: check
 

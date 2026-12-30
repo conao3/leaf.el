@@ -1702,6 +1702,46 @@ Example:
      '(t leaf-test-repeat-a leaf-test-repeat-b leaf-test-repeat-c
          leaf-test-repeat-map nil (leaf-test-repeat-map)))))
 
+;; An init file compiled with leaf must run :repeat-map without loading leaf.
+(cort-deftest-with-equal leaf/repeat-map-compiled-without-runtime
+  '(((let ((bind-helper (symbol-function 'leaf-key--bind))
+           (repeat-helper (symbol-function 'leaf-repeat--add-continue))
+           (configure (byte-compile
+                       '(lambda ()
+                          (leaf leaf-test-repeat
+                            :repeat-map
+                            (leaf-test-repeat-map
+                             ("a" . leaf-test-repeat-a)
+                             :exit
+                             ("b" . leaf-test-repeat-b)
+                             :continue-only
+                             ("c" . leaf-test-repeat-c)))))))
+       (unwind-protect
+           (let ((leaf-key-bindlist nil))
+             (makunbound 'leaf-test-repeat-map)
+             (put 'leaf-test-repeat-a 'repeat-map nil)
+             (put 'leaf-test-repeat-b 'repeat-map nil)
+             (put 'leaf-test-repeat-c 'repeat-continue nil)
+             (fmakunbound 'leaf-key--bind)
+             (fmakunbound 'leaf-repeat--add-continue)
+             (funcall configure)
+             (funcall configure)
+             (list (keymapp leaf-test-repeat-map)
+                   (lookup-key leaf-test-repeat-map "a")
+                   (lookup-key leaf-test-repeat-map "b")
+                   (lookup-key leaf-test-repeat-map "c")
+                   (get 'leaf-test-repeat-a 'repeat-map)
+                   (get 'leaf-test-repeat-b 'repeat-map)
+                   (get 'leaf-test-repeat-c 'repeat-continue)))
+         (fset 'leaf-key--bind bind-helper)
+         (fset 'leaf-repeat--add-continue repeat-helper)
+         (makunbound 'leaf-test-repeat-map)
+         (put 'leaf-test-repeat-a 'repeat-map nil)
+         (put 'leaf-test-repeat-b 'repeat-map nil)
+         (put 'leaf-test-repeat-c 'repeat-continue nil)))
+     '(t leaf-test-repeat-a leaf-test-repeat-b leaf-test-repeat-c
+         leaf-test-repeat-map nil (leaf-test-repeat-map)))))
+
 (cort-deftest-with-macroexpand leaf/global-minor-mode
   '(
     ;; symbol will be accepted
